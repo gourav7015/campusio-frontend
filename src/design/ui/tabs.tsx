@@ -22,7 +22,7 @@ export function Segmented<V extends string>({ value, onChange, options, label }:
     <div role="radiogroup" aria-label={label} className="inline-flex rounded-md border border-input bg-muted p-0.5">
       {options.map((o) => (
         <button key={o.value} type="button" role="radio" aria-checked={value === o.value} onClick={() => onChange(o.value)}
-          className={cn('h-7 rounded-[6px] px-3 text-[13px] font-medium transition-[background-color,color] duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring', value === o.value ? 'bg-card text-foreground shadow-xs' : 'text-muted-foreground hover:text-foreground')}>{o.label}</button>
+          className={cn('h-7 shrink-0 whitespace-nowrap rounded-[6px] px-3 text-[13px] [@media(pointer:coarse)]:h-9 font-medium transition-[background-color,color] duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring', value === o.value ? 'bg-card text-foreground shadow-xs' : 'text-muted-foreground hover:text-foreground')}>{o.label}</button>
       ))}
     </div>
   );

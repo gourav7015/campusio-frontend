@@ -17,7 +17,7 @@ export function FilterBar({ search, onSearch, searchLabel, placeholder, children
         <input value={search} onChange={(e) => onSearch(e.target.value)} aria-label={searchLabel} placeholder={placeholder ?? searchLabel}
           className="h-9 w-full rounded-md border border-input bg-card pl-9 pr-3 text-sm placeholder:text-subtle hover:border-subtle focus-visible:border-primary focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-primary/20" />
       </div>
-      {children && <div className="flex flex-wrap items-center gap-2 sm:ml-auto [&_select]:w-auto [&_select]:min-w-[9rem]">{children}</div>}
+      {children && <div className="flex flex-wrap items-center gap-2 sm:ml-auto [&_select]:w-auto [&_select]:min-w-[9rem] [&_select]:max-w-[calc(100vw-4.5rem)]">{children}</div>}
     </div>
   );
 }

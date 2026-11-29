@@ -15,7 +15,7 @@ export const buttonVariants = cva(
         soft: 'bg-primary-soft text-primary-ink hover:bg-primary/15',
         link: 'h-auto p-0 text-primary-ink underline-offset-4 hover:underline',
       },
-      size: { sm: 'h-8 px-3 text-[13px]', md: 'h-9 px-4', lg: 'h-11 px-5 text-[15px]', icon: 'h-9 w-9', 'icon-sm': 'h-8 w-8' },
+      size: { sm: 'h-8 px-3 text-[13px] [@media(pointer:coarse)]:h-10', md: 'h-9 px-4 [@media(pointer:coarse)]:h-10', lg: 'h-11 px-5 text-[15px]', icon: 'h-9 w-9 [@media(pointer:coarse)]:size-10', 'icon-sm': 'h-8 w-8 [@media(pointer:coarse)]:size-10' },
     },
     defaultVariants: { variant: 'secondary', size: 'md' },
   },

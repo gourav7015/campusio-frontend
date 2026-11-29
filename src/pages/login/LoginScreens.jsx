@@ -53,17 +53,13 @@ export function LandingScreen() {
           <div className="flex items-center gap-1"><Link to="/connect" className="hidden rounded-[10px] px-3 py-2 text-sm text-muted-foreground hover:bg-muted hover:text-foreground sm:block">Help</Link><ThemeToggle /></div>
         </header>
 
-        <main {...mainProps} className="grid items-center gap-9 pb-14 pt-2 focus-visible:outline-none min-[1021px]:min-h-[calc(100dvh-190px)] min-[1021px]:grid-cols-[5fr_7fr] min-[1021px]:gap-[clamp(40px,7vw,96px)] min-[1021px]:pt-[clamp(24px,6vh,64px)]">
-          <section {...rise(0)} className="rise max-w-[560px] min-[1021px]:max-w-[460px]">
+        <main {...mainProps} className="grid items-center gap-9 pb-14 pt-2 focus-visible:outline-none min-[1021px]:min-h-[calc(100dvh-190px)] min-[1021px]:grid-cols-[5fr_7fr] min-[1021px]:content-center min-[1021px]:gap-x-[clamp(40px,7vw,96px)] min-[1021px]:gap-y-0 min-[1021px]:pt-[clamp(24px,6vh,64px)]">
+          <section {...rise(0)} className="rise max-w-[560px] min-[1021px]:col-start-1 min-[1021px]:row-start-1 min-[1021px]:max-w-[460px] min-[1021px]:self-end">
             <h1 className="text-balance text-[clamp(42px,5.6vw,72px)] font-semibold leading-[1.02] tracking-[-0.04em]">Sign in to your school</h1>
             <p className="mt-5 max-w-[30ch] text-[17px] leading-relaxed text-muted-foreground sm:text-[19px]">Choose your portal. Your school creates every account, so there is nothing to sign up for.</p>
-            <div className="mt-10 grid max-w-[400px] gap-3.5 border-t border-border pt-7 text-[14.5px] text-muted-foreground">
-              <div className="flex gap-3"><CreditCard className="mt-0.5 size-[18px] flex-none text-subtle" strokeWidth={1.7} aria-hidden="true" /><span><b className="font-medium text-foreground">New here?</b> Your school office gives you a login id and a starting password.</span></div>
-              <div className="flex gap-3"><Lock className="mt-0.5 size-[18px] flex-none text-subtle" strokeWidth={1.7} aria-hidden="true" /><span><b className="font-medium text-foreground">Forgot your password?</b> Use the link on the sign-in page, or ask the office to reset it.</span></div>
-            </div>
           </section>
 
-          <nav aria-label="Portals">
+          <nav aria-label="Portals" className="min-[1021px]:col-start-2 min-[1021px]:row-span-2 min-[1021px]:row-start-1">
             <Link {...rise(1)} to={`/${family.key}/login`} data-portal={family.key} aria-label={`Login as ${family.title}`} className="rise group grid overflow-hidden rounded-[30px] border border-border bg-card shadow-sm transition duration-300 hover:-translate-y-[3px] hover:border-[rgb(var(--c-tone)/0.55)] hover:shadow-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:grid-cols-[1fr_0.82fr]">
               <div className="flex flex-col justify-between gap-7 px-6 pb-2 pt-6 sm:py-9 sm:pl-9 sm:pr-2">
                 <div>
@@ -95,6 +91,10 @@ export function LandingScreen() {
               })}
             </div>
           </nav>
+            <aside aria-label="Help signing in" className="grid max-w-[400px] gap-3.5 border-t border-border pt-6 text-[14.5px] text-muted-foreground min-[1021px]:col-start-1 min-[1021px]:row-start-2 min-[1021px]:mt-2 min-[1021px]:self-start min-[1021px]:pt-7">
+              <div className="flex gap-3"><CreditCard className="mt-0.5 size-[18px] flex-none text-subtle" strokeWidth={1.7} aria-hidden="true" /><span><b className="font-medium text-foreground">New here?</b> Your school office gives you a login id and a starting password.</span></div>
+              <div className="flex gap-3"><Lock className="mt-0.5 size-[18px] flex-none text-subtle" strokeWidth={1.7} aria-hidden="true" /><span><b className="font-medium text-foreground">Forgot your password?</b> Use the link on the sign-in page, or ask the office to reset it.</span></div>
+            </aside>
         </main>
 
         <footer className="flex flex-wrap justify-between gap-x-7 gap-y-2.5 border-t border-border pb-8 pt-6 text-[13.5px] text-muted-foreground">

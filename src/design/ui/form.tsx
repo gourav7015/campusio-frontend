@@ -30,8 +30,8 @@ export const Textarea = forwardRef<HTMLTextAreaElement, TextareaHTMLAttributes<H
 Textarea.displayName = 'Textarea';
 
 export const Select = forwardRef<HTMLSelectElement, SelectHTMLAttributes<HTMLSelectElement>>(({ className, children, ...p }, ref) => (
-  <div className="relative">
-    <select ref={ref} className={cn(control, 'h-9 appearance-none pr-9', className)} {...p}>{children}</select>
+  <div className="relative max-w-full">
+    <select ref={ref} className={cn(control, 'h-9 max-w-full appearance-none pr-9', className)} {...p}>{children}</select>
     <ChevronDown className="pointer-events-none absolute right-3 top-1/2 size-4 -translate-y-1/2 text-subtle" aria-hidden />
   </div>
 ));

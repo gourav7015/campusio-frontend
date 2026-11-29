@@ -80,7 +80,7 @@ export function DataTable<T>({ columns, data, loading, error, onRetry, searchPla
         : filtered ? <EmptyState icon={SearchX} title="No matches" description={`Nothing matches “${filter}”.`} action={<Button size="sm" onClick={() => setFilter('')}>Clear search</Button>} />
         : (
           <>
-            <div className="overflow-x-auto">
+            <div className="scroll-x overflow-x-auto">
               <table className="w-full border-collapse text-sm tabular-nums">
                 {caption && <caption className="sr-only">{caption}</caption>}
                 <thead>
@@ -110,7 +110,7 @@ export function DataTable<T>({ columns, data, loading, error, onRetry, searchPla
                       className={cn('border-b border-border last:border-0 transition-colors', onRowClick && 'cursor-pointer hover:bg-muted/60 focus-visible:bg-muted/60 focus-visible:outline-none')}>
                       {r.getVisibleCells().map((c) => {
                         const m = c.column.columnDef.meta;
-                        return <td key={c.id} className={cn('px-4 py-3 align-middle', m?.align === 'right' && 'text-right', m?.hideBelow && hide[m.hideBelow], m?.className)}>{flexRender(c.column.columnDef.cell, c.getContext())}</td>;
+                        return <td key={c.id} className={cn('px-4 py-3 align-middle', m?.align === 'right' && 'text-right', 'max-sm:min-w-[5.5rem]', m?.hideBelow && hide[m.hideBelow], m?.className)}>{flexRender(c.column.columnDef.cell, c.getContext())}</td>;
                       })}
                     </tr>
                   ))}

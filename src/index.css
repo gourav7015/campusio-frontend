@@ -120,3 +120,15 @@ main .rounded-lg.border.bg-card, main .card { border-radius: 20px; box-shadow: 0
   .sk-line::after { width: 100%; opacity: .5; }
   .sk-scene { animation: none; }
 }
+
+/* On a touch screen every link in a footer is a proper finger-sized target, not a line of small print */
+@media (pointer: coarse) { footer a { display: inline-block; padding-block: 10px; } }
+
+/* A box that scrolls sideways shows a soft shadow on the side that has more, so nobody thinks the table is cut off */
+.scroll-x {
+  background:
+    linear-gradient(to right, rgb(var(--c-surface)) 30%, transparent) 0 0 / 40px 100% no-repeat local,
+    linear-gradient(to left, rgb(var(--c-surface)) 30%, transparent) 100% 0 / 40px 100% no-repeat local,
+    linear-gradient(to right, rgb(0 0 0 / .14), transparent) 0 0 / 14px 100% no-repeat scroll,
+    linear-gradient(to left, rgb(0 0 0 / .14), transparent) 100% 0 / 14px 100% no-repeat scroll;
+}
