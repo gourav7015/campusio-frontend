@@ -1,4 +1,5 @@
 import { Async, Badge, Button, Card, DataTable, Empty, Stat, fmtDate, fmtMoney, label, statusTone, useAction } from './ui.jsx';
+import { ClassTests } from './ClassTests.jsx';
 import FeeSchedule from './FeeSchedule.jsx';
 import { useApi } from '../hooks/useApi.js';
 import { download } from '../api/client.js';
@@ -46,10 +47,12 @@ export function AttendancePanel({ o }) {
 }
 
 export function ExamsPanel({ o }) {
-  if (!o.exams.length) return <Empty title="No published results yet" />;
+  if (!o.exams.length && !o.tests?.length) return <Empty title="No tests yet" />;
   return (
     <div className="stack">
-      <Card title="Performance across exams"><BarsChart data={o.exams.map((e) => ({ exam: e.exam, Percentage: e.percentage }))} x="exam" bars={[{ key: 'Percentage' }]} domain={[0, 100]} unit="%" /></Card>
+      <ClassTests tests={o.tests} />
+      {!o.exams.length && <Empty title="No published results yet" />}
+      {o.exams.length > 0 && <Card title="Performance across exams"><BarsChart data={o.exams.map((e) => ({ exam: e.exam, Percentage: e.percentage }))} x="exam" bars={[{ key: 'Percentage' }]} domain={[0, 100]} unit="%" /></Card>}
       {o.exams.map((e) => (
         <Card key={e.id} title={`${e.exam} — ${e.percentage}% · Grade ${e.grade} · ${label(e.result)}`} flush>
           <DataTable rows={e.subjects} rowKey="subject" columns={[

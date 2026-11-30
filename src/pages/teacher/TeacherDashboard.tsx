@@ -21,7 +21,7 @@ interface Dash {
   cards: { assignedStudents: number; assignedClasses: number; pendingAttendance: number; activeAssignments: number };
   attendance: { totalStudents: number; present: number; late: number; absent: number; leave: number; trend: { date: string; percentage: number }[] };
   homework: { published: number; draft: number; scheduled: number; overdue: number; upcomingDeadlines: { id: string; title: string; dueDate: string }[] };
-  exams: { awaitingSubmission: number; returned: number; completed: number; upcoming: { examSubjectId: string; sectionId: string; exam: string; subject: string; className?: string; section: string; date: string }[]; deadlines: { examSubjectId: string; sectionId: string; deadline: string; subject: string; section: string }[] };
+  exams: { classTests: { examSubjectId: string; exam: string; subject: string; section: string; date: string | null; stage: string; teacher: string | null }[]; awaitingSubmission: number; returned: number; completed: number; upcoming: { examSubjectId: string; sectionId: string; exam: string; subject: string; className?: string; section: string; date: string }[]; deadlines: { examSubjectId: string; sectionId: string; deadline: string; subject: string; section: string }[] };
   performance: { averageByExam: { exam: string; average: number }[] };
   activity: { id: string; summary: string; at: string }[];
   announcements: { _id: string; title: string; read: boolean; createdAt: string }[];
@@ -72,9 +72,10 @@ export default function TeacherDashboard() {
             { label: 'Homework past its due date', count: x.homework.overdue, to: '/teacher/homework', icon: NotebookPen, tone: 'neutral' },
           ]} />
           <LinkCard title="Coming up" to="/teacher/exams" linkLabel="Exams">
-            {x.exams.upcoming.length || x.homework.upcomingDeadlines.length || x.exams.deadlines.length ? (
+            {x.exams.upcoming.length || x.exams.classTests.length || x.homework.upcomingDeadlines.length || x.exams.deadlines.length ? (
               <ul className="space-y-2.5 text-sm">
                 {x.exams.upcoming.slice(0, 3).map((e) => <li key={e.examSubjectId + e.sectionId} className="flex items-center justify-between gap-3"><span className="truncate">{e.exam} · {e.subject} {e.className?.replace('Class ', '')}-{e.section}</span><Badge>{fmtDate(e.date)}</Badge></li>)}
+                {x.exams.classTests.slice(0, 3).map((t) => <li key={t.examSubjectId + t.section} className="flex items-center justify-between gap-3"><span className="truncate">{t.exam} · {t.subject} {t.section.replace('Class ', '').replace(' ', '-')}{t.teacher ? <span className="text-muted-foreground"> · {t.teacher}</span> : null}</span><Badge>{t.stage === 'upcoming' && t.date ? fmtDate(t.date) : t.stage === 'awaiting_marks' ? 'Marks not in' : 'In review'}</Badge></li>)}
                 {x.exams.deadlines.slice(0, 2).map((e) => <li key={e.examSubjectId + e.sectionId + 'd'} className="flex items-center justify-between gap-3"><span className="flex min-w-0 items-center gap-2"><CalendarClock className="size-4 shrink-0 text-muted-foreground" aria-hidden /><span className="truncate">Marks due · {e.subject} {e.section}</span></span><Badge tone="warning">{fmtDate(e.deadline)}</Badge></li>)}
                 {x.homework.upcomingDeadlines.slice(0, 3).map((h) => <li key={h.id} className="flex items-center justify-between gap-3"><span className="truncate">{h.title}</span><Badge>{fmtDate(h.dueDate)}</Badge></li>)}
               </ul>

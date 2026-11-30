@@ -5,6 +5,7 @@ import { useLookups } from '../../hooks/useLookups.js';
 import { post, put } from '../../api/client.js';
 import { Async, Badge, Button, Card, ConfirmButton, DataTable, Empty, Input, PageHeader, Select, Spinner, Stat, Tabs, useAction, fmtDate, label } from '../../components/ui.jsx';
 import FormModal from '../../components/FormModal.jsx';
+import { ClassTests } from '../../components/ClassTests.jsx';
 import ExamAnalysis from '../../components/ExamAnalysis.jsx';
 import ClassBorrowers from '../../components/ClassBorrowers.jsx';
 import { ClassBoard as Structure } from './ClassBoard.jsx';
@@ -120,6 +121,7 @@ export function Overview({ o, go }) {
         <Stat value={o.students} label="Students" sub={`capacity ${o.capacity}`} /><Stat value={o.onBus} label="Ride the school bus" /><Stat value={o.booksOnLoan} label="Library books out" />
         <Stat value={o.subjectTeachers.length} label="Subjects with a teacher" sub={o.subjectTeachers.length ? undefined : 'Assign teachers in Subjects and teachers'} tone={o.subjectTeachers.length ? undefined : 'amber'} />
       </div>
+      <ClassTests tests={o.tests} />
       <Card title="Subject teachers" action={readOnly ? undefined : <Button size="sm" onClick={() => go('subjects')}>Manage</Button>} flush><DataTable rows={o.subjectTeachers} rowKey="id" empty="No teachers assigned yet" columns={[{ label: 'Subject', render: (s) => <b>{s.subject}</b> }, { label: 'Teacher', key: 'teacher' }, { label: 'Periods / week', key: 'periodsPerWeek' }]} /></Card>
     </div>
   );

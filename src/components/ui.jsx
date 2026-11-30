@@ -109,7 +109,7 @@ export function ConfirmButton({ children, message, onConfirm, confirmLabel, ...p
   return <Button {...p} onClick={async () => { if (await confirm(message, { danger: p.variant === 'danger', confirmLabel, title: typeof children === 'string' ? children : undefined })) onConfirm(); }}>{children}</Button>;
 }
 
-/** Columns with a `key` (or a `sort` function) sort when their header is clicked. */
+/** Columns with a `key` (or a `sort` function: value of a row, or a comparator of two rows) sort when their header is clicked. */
 /** `pageSize` (optional) shows that many rows at a time with Previous / Next under the table; sorting still covers every row. */
 export function DataTable({ columns, rows, onRowClick, empty = 'Nothing to show yet', rowKey = '_id', rowClassName, pageSize, compact }) {
   const [sort, setSort] = useState(null);
@@ -120,6 +120,8 @@ export function DataTable({ columns, rows, onRowClick, empty = 'Nothing to show 
   const sorted = useMemo(() => {
     if (!sort || !rows) return rows;
     const col = columns[sort.ci];
+    // `sort` is either a function giving the value to sort by (one argument) or a comparator of two rows (two arguments)
+    if (col.sort && col.sort.length >= 2) { const by = [...rows].sort(col.sort); return sort.dir === 'desc' ? by.reverse() : by; }
     const val = (r) => (col.sort ? col.sort(r) : r[col.key]);
     const out = [...rows].sort((x, y) => {
       const a = val(x); const b = val(y);
