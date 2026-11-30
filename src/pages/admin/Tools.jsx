@@ -6,6 +6,7 @@ import { post } from '../../api/client.js';
 import { Async, Badge, Button, Card, ConfirmButton, DataTable, Field, PageHeader, Select, Stat, Tabs, useAction, fmtDate, fmtDateTime, label, Spinner } from '../../components/ui.jsx';
 import { BarsChart } from '../../components/Charts.jsx';
 import NextYearModal from '../../components/NextYearModal.jsx';
+import PlacementBoard from '../../components/PlacementBoard.jsx';
 import AuditLog from '../../components/AuditLog.jsx';
 import ExportCentre from '../../components/ExportCentre.jsx';
 import { parseCsv, toCsvText, saveText } from '../../lib.js';
@@ -90,11 +91,13 @@ export function Promotion() {
           )}</Async>
         </Card>
       )}
+      {from && to && <PlacementBoard fromYearId={from} toYearId={to} onChanged={() => setPlan(null)} />}
       {from && to && (
         <div className="row"><Button variant="primary" loading={busy} disabled={!picked.length} onClick={preview}>{picked.length ? `3. Preview ${picked.length} ${picked.length === 1 ? 'class' : 'classes'}` : '3. Preview (choose classes first)'}</Button></div>
       )}
       {plan && (<>
         <div className="grid g4"><Stat value={plan.summary.total} label="Students" /><Stat value={items.filter((i) => i.action === 'promote').length} label="To promote" tone="green" /><Stat value={items.filter((i) => i.action === 'retain').length} label="To repeat" /><Stat value={items.filter((i) => i.action === 'complete').length} label="Finishing school" /></div>
+        {items.some((i) => i.needsStream && i.action === 'promote' && !i.toSectionId) && <div className="alert">{items.filter((i) => i.needsStream && i.action === 'promote' && !i.toSectionId).length} students have not been placed in a stream and section yet. Record each student's choice on the placement draft above, then preview again.</div>}
         <Card flush><DataTable rows={items} rowKey="enrolmentId" columns={[{ label: 'Student', render: (i) => <><b>{i.name}</b><div className="small muted">{i.admissionNo}</div></> }, { label: 'From', render: (i) => `${i.fromClass} ${i.fromSection}` },
           { label: 'What happens', render: (i) => <Select aria-label={`What happens to ${i.name}`} value={i.action} onChange={(e) => { const action = e.target.value; const match = plan.items.find((p) => p.enrolmentId === i.enrolmentId); upd(i.enrolmentId, { action, toSectionId: action === 'promote' ? match?.toSectionId : undefined }); }} options={plan.actions.map((a) => ({ value: a, label: label(a) }))} /> },
           { label: 'Goes to', render: (i) => (['promote', 'retain'].includes(i.action) ? <Select aria-label={`Section for ${i.name}`} value={i.toSectionId || ''} onChange={(e) => upd(i.enrolmentId, { toSectionId: e.target.value })} placeholder="Choose section" options={sectionsFor(i).map((x) => ({ value: x.id, label: `${x.className} ${x.name} (${x.yearName}) · ${x.planned}/${x.capacity} · ${x.classTeacher ? `class teacher ${x.classTeacher}` : 'no class teacher yet'}` }))} /> : <span className="muted">—</span>) },
