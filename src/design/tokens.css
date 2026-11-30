@@ -23,6 +23,8 @@
   --c-danger: 215 0 21; --c-danger-soft: 253 232 234; --c-danger-ink: 215 0 21;
   --c-tone: var(--c-primary); --c-tone-soft: var(--c-primary-soft); --c-tone-ink: var(--c-primary-ink);
   --c-on-accent: 255 255 255; --c-tone-fg: 255 255 255;
+  /* eight line colours for charts that need to tell subjects apart; each is at least 3:1 against the surface in its theme (lines carry no text) */
+  --c-s1: 0 113 227; --c-s2: 196 98 0; --c-s3: 36 138 61; --c-s4: 142 68 173; --c-s5: 0 128 138; --c-s6: 205 38 110; --c-s7: 90 80 180; --c-s8: 110 110 115;
   --c-shadow: 0 0 0;
   --ease: cubic-bezier(.2, .8, .2, 1);
   --sidebar-w: 264px; --sidebar-w-collapsed: 72px; --header-h: 56px;
@@ -41,6 +43,7 @@
   --c-danger: 255 69 58; --c-danger-soft: 66 24 22; --c-danger-ink: 255 105 97;
   /* dark accents are bright, so text placed on them is near-black (white on #FF453A is only 3.4:1) */
   --c-on-accent: 10 10 11; --c-tone-fg: 10 10 11;
+  --c-s1: 41 151 255; --c-s2: 255 159 10; --c-s3: 48 209 88; --c-s4: 191 120 255; --c-s5: 64 200 210; --c-s6: 255 105 150; --c-s7: 157 150 255; --c-s8: 174 174 178;
   --c-shadow: 0 0 0;
   color-scheme: dark;
 }

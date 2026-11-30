@@ -3,6 +3,8 @@ import { useNavigate } from 'react-router-dom';
 import { useApi } from '../hooks/useApi.js';
 import { Async, Badge, Button, Card, DataTable, Empty, Field, Input, Select, Stat, fmtDate, label } from './ui.jsx';
 import { BarsChart, DonutChart } from './Charts.jsx';
+import PerformanceView from './PerformanceView.jsx';
+import { fromClassExams } from './performanceData.js';
 import { useOffice } from '../context/ClassOffice.jsx';
 
 const tone = (p) => (p == null ? '' : p >= 75 ? 'green' : p >= 50 ? 'blue' : p >= 33 ? 'amber' : 'red');
@@ -32,7 +34,7 @@ export default function ExamAnalysis({ classId, sectionId, view = 'summary' }) {
         </div>
       );
       if (d.examsHeld === 0) return <div className="stack">{stats}<Empty title="No results published yet">Marks appear here after the teachers enter them and the exam is published.</Empty></div>;
-      return view === 'graphs' ? <Graphs d={d} subjects={subjects} stats={stats} /> : (
+      return view === 'graphs' ? <Graphs d={d} stats={stats} /> : (
         <div className="stack">
           {stats}
           <div className="grid g2" style={{ alignItems: 'start' }}>
@@ -95,18 +97,16 @@ function StudentList({ d, nav, find, setFind, secFilter, setSecFilter, result, s
 }
 
 /** The same numbers as charts: how each exam went, subjects, grades, how marks are spread, and sections side by side. */
-function Graphs({ d, subjects, stats }) {
+function Graphs({ d, stats }) {
   const grades = useMemo(() => { const m = new Map(); for (const s of d.students) for (const c of Object.values(s.scores)) if (c.grade) m.set(c.grade, (m.get(c.grade) || 0) + 1); return [...m.entries()].map(([name, value]) => ({ name: `Grade ${name}`, value })).sort((a, b) => a.name.localeCompare(b.name)); }, [d]);
+  const perf = useMemo(() => fromClassExams(d.exams), [d]);
   const bands = BANDS.map(([name, lo, hi]) => ({ band: name, Students: d.students.filter((s) => s.average != null && s.average >= lo && s.average < hi).length }));
-  const subjectAvg = subjects.map((sub) => { const v = d.exams.map((e) => e.subjects.find((x) => x.subject === sub)?.average).filter((x) => x != null); return { subject: sub, Average: v.length ? Math.round((v.reduce((a, b) => a + b, 0) / v.length) * 10) / 10 : null }; });
   const bySection = d.sections.map((sec) => { const v = d.students.filter((s) => s.section === sec.name && s.average != null).map((s) => s.average); return { section: sec.name, Average: v.length ? Math.round((v.reduce((a, b) => a + b, 0) / v.length) * 10) / 10 : null }; });
   return (
     <div className="stack">
       {stats}
-      <div className="grid g2">
-        <Card title="Average and pass rate by exam"><BarsChart data={d.exams.map((e) => ({ exam: e.name, Average: e.average, 'Pass %': e.passPercent }))} x="exam" bars={[{ key: 'Average' }, { key: 'Pass %' }]} domain={[0, 100]} unit="%" /></Card>
-        <Card title="Average by subject"><BarsChart data={subjectAvg} x="subject" bars={[{ key: 'Average', color: 'rgb(var(--c-primary))' }]} domain={[0, 100]} unit="%" /></Card>
-      </div>
+      <PerformanceView data={perf} who="class" />
+      <Card title="Average and pass rate by exam"><BarsChart data={d.exams.map((e) => ({ exam: e.name, Average: e.average, 'Pass %': e.passPercent }))} x="exam" bars={[{ key: 'Average' }, { key: 'Pass %' }]} domain={[0, 100]} unit="%" /></Card>
       <div className="grid g2">
         <Card title="How marks are spread (students by average)"><BarsChart data={bands} x="band" bars={[{ key: 'Students', color: 'rgb(var(--c-primary))' }]} /></Card>
         <Card title="Grades awarded"><DonutChart data={grades} /></Card>

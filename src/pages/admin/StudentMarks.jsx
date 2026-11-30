@@ -3,7 +3,8 @@ import { Link, useNavigate, useParams } from 'react-router-dom';
 import { ChevronDown } from 'lucide-react';
 import { useApi } from '../../hooks/useApi.js';
 import { Async, Badge, Button, Card, DataTable, Empty, PageHeader, Stat, fmtDate, label } from '../../components/ui.jsx';
-import { BarsChart, TrendChart } from '../../components/Charts.jsx';
+import PerformanceView from '../../components/PerformanceView.jsx';
+import { fromOverview } from '../../components/performanceData.js';
 
 const tone = (p, pass = 33) => (p == null ? '' : p >= 75 ? 'green' : p >= 50 ? 'blue' : p >= pass ? 'amber' : 'red');
 const pct = (n) => (n == null ? '—' : `${n}%`);
@@ -60,18 +61,13 @@ export default function StudentMarks() {
                 <Stat value={sm.weakest ? sm.weakest.subject : '—'} label="Weakest subject" sub={sm.weakest ? pct(sm.weakest.average) : ''} tone={sm.weakest && sm.weakest.average < pass + 10 ? 'amber' : undefined} />
               </div>
 
+              <PerformanceView data={fromOverview(d)} who="staff" rankScope="class" />
+
               <Fold title="Marks across exams" hint={`${d.exams.length} exam(s)`} defaultOpen>
                 <DataTable rows={d.exams} rowKey="id" columns={[
                   { label: 'Exam', sort: (e) => e.exam, render: (e) => <><b>{e.exam}</b>{e.type && <div className="small muted">{label(e.type)}</div>}</> }, { label: 'Date', sort: (e) => e.date || '', render: (e) => (e.date ? fmtDate(e.date, true) : '—') },
                   { label: 'Marks', render: (e) => `${e.obtained ?? '—'} / ${e.max ?? '—'}` }, { label: 'Percentage', sort: (e) => e.percentage ?? -1, render: (e) => <Badge tone={tone(e.percentage, pass)}>{pct(e.percentage)}</Badge> },
                   { label: 'Grade', key: 'grade' }, { label: 'Rank in class', sort: (e) => e.rank ?? 9999, render: (e) => (e.rank ? `${e.rank} of ${e.outOf}` : '—') }, { label: 'Result', render: (e) => <Badge tone={e.result === 'pass' ? 'green' : 'red'}>{label(e.result || '')}</Badge> },
-                ]} />
-              </Fold>
-
-              <Fold title="Subject-wise average" hint="across all exams">
-                <DataTable rows={d.subjectAverages} rowKey="subject" columns={[
-                  { label: 'Subject', sort: (s) => s.subject, render: (s) => <b>{s.subject}</b> }, { label: 'Average', sort: (s) => s.average, render: (s) => <Badge tone={tone(s.average, pass)}>{pct(s.average)}</Badge> },
-                  { label: 'Highest', sort: (s) => s.highest, render: (s) => pct(s.highest) }, { label: 'Lowest', sort: (s) => s.lowest, render: (s) => pct(s.lowest) }, { label: 'Exams', key: 'exams' },
                 ]} />
               </Fold>
 
@@ -90,12 +86,6 @@ export default function StudentMarks() {
                 </div>
               </Fold>
 
-              <Fold title="Graphs" hint="progress over the exams, and subjects compared">
-                <div className="grid g2" style={{ padding: 16 }}>
-                  <Card title="Percentage in each exam"><TrendChart data={d.exams.map((e) => ({ exam: e.exam, Percentage: e.percentage }))} x="exam" lines={[{ key: 'Percentage' }]} /></Card>
-                  <Card title="Average by subject"><BarsChart data={d.subjectAverages.map((s) => ({ subject: s.subject, Average: s.average }))} x="subject" bars={[{ key: 'Average', color: 'rgb(var(--c-primary))' }]} domain={[0, 100]} unit="%" /></Card>
-                </div>
-              </Fold>
             </>)}
             <p className="small muted">This page shows marks only. For fees, library, attendance and remarks open the <Link to={`/admin/students/${p.id}`}>full student page</Link>.</p>
           </>

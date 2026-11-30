@@ -34,7 +34,7 @@ test('class analysis has Tables and Graphs, a student finder, and a marks-only s
   await expect(page.getByText('Bus', { exact: true })).toBeVisible();
   void card;
   // marks sections open and close
-  const fold = page.getByRole('button', { name: /Subject-wise average/ });
+  const fold = page.getByRole('button', { name: /Exam by exam, subject by subject/ });
   await expect(fold).toHaveAttribute('aria-expanded', 'false');
   await fold.click();
   await expect(fold).toHaveAttribute('aria-expanded', 'true');

@@ -7,6 +7,8 @@ import { useAuth } from '../../auth/AuthContext.jsx';
 import { Async, Badge, Button, Card, DataTable, Empty, Modal, PageHeader, Select, Stat, Tabs, useAction, fmtDate, fmtMoney, fmtPct, label, dayName } from '../../components/ui.jsx';
 import { TrendChart, BarsChart } from '../../components/Charts.jsx';
 import PayOnline from './PayOnline.jsx';
+import PerformanceView from '../../components/PerformanceView.jsx';
+import { fromStudentApi } from '../../components/performanceData.js';
 
 const S = '/api/student';
 
@@ -246,59 +248,17 @@ function ClassAnalysisBody({ d, tone, params }) {
 }
 
 export function StudentPerformance() {
-  const [examId, setExamId] = useState('');
-  const [subject, setSubject] = useState(''); // '' = all subjects together
   const Y = useYear();
-  const p = useApi(`${S}/performance`, { examId, ...(Y.params || {}) });
+  const p = useApi(`${S}/performance`, { ...(Y.params || {}) });
+  const data = useMemo(() => (p.data ? fromStudentApi(p.data) : null), [p.data]);
   return (
     <div className="stack">
-      <PageHeader title="My performance" subtitle="Built only from your published results and attendance" actions={<>{Y.picker}<Async keep state={p}>{(d) => (
-        <>
-          {d.subjectSeries.length > 0 && <Select value={subject} onChange={(e) => setSubject(e.target.value)} options={[{ value: '', label: 'All subjects' }, ...d.subjectSeries.map((x) => ({ value: x.key, label: x.subject }))]} aria-label="Subject" />}
-          {d.exams.length > 1 ? <Select value={examId || d.latestExam?.id || ''} onChange={(e) => setExamId(e.target.value)} options={[{ value: 'all', label: 'All examinations' }, ...d.exams.map((e) => ({ value: e.id, label: e.name }))]} aria-label="Examination" /> : null}
-        </>
-      )}</Async></>} />
-      <Async skeleton="datatable" state={p}>{(d) => {
-        if (!d.trend.length && !d.attendanceTrend.length) return <Empty title="Your charts will appear here">Once results are published and attendance is recorded.</Empty>;
-        const one = d.subjectSeries.find((x) => x.key === subject);
-        return (
-          <div className="grid g2">
-            {one ? (
-              <>
-                <Card title={`${one.subject}: your score in every test`}><TrendChart data={one.points} x="exam" lines={[{ key: 'percentage', name: one.subject }]} /></Card>
-                <Card title={`${one.subject}: test by test`} flush>
-                  <DataTable rows={[...one.points].reverse()} rowKey="examId" columns={[
-                    { label: 'Test', render: (r) => <b>{r.exam}</b> }, { label: 'Marks', render: (r) => `${r.obtained} / ${r.max}` },
-                    { label: 'Score', render: (r) => fmtPct(r.percentage) }, { label: 'Grade', render: (r) => r.grade || '—' },
-                    { label: 'Change', render: (r) => { const i = one.points.findIndex((x) => x.examId === r.examId); const prev = one.points[i - 1]; return prev ? <Change value={Math.round((r.percentage - prev.percentage) * 10) / 10} /> : <span className="muted">first test</span>; } },
-                  ]} />
-                </Card>
-              </>
-            ) : (
-              <>
-                <Card title="Your score in every test"><TrendChart data={d.trend} x="exam" lines={[{ key: 'percentage', name: 'Overall score' }]} /></Card>
-                <Card title={`Subject by subject · ${d.latestExam?.name || ''}`}><BarsChart data={d.subjectWise} x="subject" bars={[{ key: 'percentage', name: 'Percentage', color: 'rgb(var(--c-primary))' }]} domain={[0, 100]} unit="%" /></Card>
-              </>
-            )}
-            {!one && <Card title={d.compare ? `What changed: ${d.compare.from} to ${d.compare.to}` : 'What changed since the last test'} className="g-full" flush={d.improvement.length > 0}>
-              {d.improvement.length ? (
-                <DataTable rows={d.improvement} rowKey="subject" columns={[
-                  { label: 'Subject', render: (r) => <b>{r.subject}</b> }, { label: d.compare.from, render: (r) => `${r.previous}%` }, { label: d.compare.to, render: (r) => `${r.latest}%` }, { label: 'Change', render: (r) => <Change value={r.change} /> },
-                ]} />
-              ) : <p className="muted" style={{ margin: 0 }}>{d.exams.length < 2 ? 'This is your first published test, so there is nothing to compare it with yet. After the next test you will see here how each subject moved.' : 'This is your first test of the year, so there is no earlier test to compare it with. Pick a later test, or "All examinations" to see the change over the year.'}</p>}
-            </Card>}
-            <Card title="Attendance month by month"><TrendChart data={d.attendanceTrend} x="month" lines={[{ key: 'percentage', name: 'Attendance %', color: 'rgb(var(--c-success))' }]} /></Card>
-          </div>
-        );
-      }}</Async>
+      <PageHeader title="My performance" subtitle="Built only from your published results and attendance" actions={Y.picker} />
+      <Async skeleton="report" state={p}>{() => (
+        <PerformanceView data={data} who="student" empty={<Empty title="Your charts will appear here">Once results are published and attendance is recorded.</Empty>} />
+      )}</Async>
     </div>
   );
-}
-
-/** A change in percentage points: up is green, down is red, no change is plain. */
-function Change({ value }) {
-  if (!value) return <span className="muted">no change</span>;
-  return <Badge tone={value > 0 ? 'green' : 'red'}>{value > 0 ? '▲ +' : '▼ '}{value} points</Badge>;
 }
 
 /** The school calendar. The student's own view also carries exams and homework deadlines; every other portal reads the school's holidays and events, which the School Admin keeps up to date. */

@@ -6,8 +6,10 @@ import { post, put, patch, del, upload, openFile } from '../../api/client.js';
 import { ComponentsEditor, cleanComponents, componentsText } from '../../components/Marks.jsx';
 import MarksByExam from '../../components/MarksByExam.jsx';
 import { Async, Badge, Button, Card, ConfirmButton, DataTable, Empty, Field, Input, Modal, PageHeader, Select, Stat, Tabs, useAction, fmtDate, fmtDateTime, fmtPct, label, statusTone, Spinner } from '../../components/ui.jsx';
-import { TrendChart, BarsChart, ScatterPlot } from '../../components/Charts.jsx';
+import { BarsChart, ScatterPlot } from '../../components/Charts.jsx';
 import FormModal from '../../components/FormModal.jsx';
+import PerformanceView from '../../components/PerformanceView.jsx';
+import { fromTeacherAnalytics } from '../../components/performanceData.js';
 import { parseCsv } from '../../lib.js';
 import { useDialogs } from '../../design/ui';
 import { safeHref } from '../../design/lib/url';
@@ -302,11 +304,10 @@ export function Performance({ sectionId: fixed, embedded } = {}) {
         </Card>)}</Async>}
       {tab === 'analytics' && <Async skeleton="datatable" state={analytics}>{(d) => d.sampleSize === 0 ? <Empty title="No published results yet" /> : (
         <div className="stack">
-          <div className="grid g2"><Card title="Average marks by examination"><BarsChart data={d.averageByExam} x="exam" bars={[{ key: 'average', name: 'Average %' }]} domain={[0, 100]} unit="%" /></Card>
-            <Card title="Performance distribution"><BarsChart data={d.distribution} x="range" bars={[{ key: 'count', name: 'Students', color: 'rgb(var(--c-primary))' }]} /></Card></div>
-          <div className="grid g2"><Card title="Subject-wise score trend"><TrendChart data={[...new Set(d.subjectTrend.flatMap((s) => s.points.map((x) => x.exam)))].map((exam) => ({ exam, ...Object.fromEntries(d.subjectTrend.map((s) => [s.subject, s.points.find((x) => x.exam === exam)?.average ?? null])) }))} x="exam" lines={d.subjectTrend.map((s) => ({ key: s.subject }))} /></Card>
+          <PerformanceView data={fromTeacherAnalytics(d)} who="class" empty={<Empty title="No subject averages yet" />} />
+          <div className="grid g2"><Card title="Performance distribution"><BarsChart data={d.distribution} x="range" bars={[{ key: 'count', name: 'Students', color: 'rgb(var(--c-primary))' }]} /></Card>
             {d.attendanceVsPerformance && <Card title="Attendance vs academic performance"><ScatterPlot data={d.attendanceVsPerformance} x="attendance" y="average" xLabel="Attendance %" yLabel="Average %" /></Card>}</div>
-          <Card title="Students who may need support" flush><DataTable rows={d.needsAttention} rowKey="studentId" empty="No one flagged 🎉" columns={[{ label: 'Student', render: (s) => <Link to={`/teacher/students/${s.studentId}`}>{s.name}</Link> }, { label: 'Average', render: (s) => fmtPct(s.average) }, { label: 'Attendance', render: (s) => fmtPct(s.attendance) }]} /><div className="card-b small muted">Private to you. Flagged when the average is close to the pass mark or attendance is below 75%.</div></Card>
+          <Card title="Students who may need support" flush><DataTable rows={d.needsAttention} rowKey="studentId" empty="No one flagged" columns={[{ label: 'Student', render: (s) => <Link to={`/teacher/students/${s.studentId}`}>{s.name}</Link> }, { label: 'Average', render: (s) => fmtPct(s.average) }, { label: 'Attendance', render: (s) => fmtPct(s.attendance) }]} /><div className="card-b small muted">Private to you. Flagged when the average is close to the pass mark or attendance is below 75%.</div></Card>
         </div>)}</Async>}
     </div>
   );

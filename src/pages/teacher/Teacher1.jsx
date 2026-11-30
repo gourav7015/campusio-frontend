@@ -6,6 +6,8 @@ import { Avatar } from '../../components/FileImage.jsx';
 import FormModal from '../../components/FormModal.jsx';
 import { Modal, Async, Spinner, Badge, Button, Card, DataTable, Empty, Field, PageHeader, Select, Stat, Tabs, Input, useAction, fmtDate, fmtDateTime, fmtPct, dayName, statusTone, label } from '../../components/ui.jsx';
 import { BarsChart } from '../../components/Charts.jsx';
+import PerformanceView from '../../components/PerformanceView.jsx';
+import { fromOverview } from '../../components/performanceData.js';
 import { DayList, WeekGrid } from '../../components/Timetable.jsx';
 import RegisterEditor from '../../components/Register.jsx';
 import { useDialogs } from '../../design/ui';
@@ -102,7 +104,7 @@ function MarksOverview({ f }) {
         <Stat value={sm.best ? sm.best.subject : '—'} label="Strongest subject" sub={sm.best ? fmtPct(sm.best.average) : undefined} tone="green" />
         <Stat value={sm.weakest ? sm.weakest.subject : '—'} label="Needs most help" sub={sm.weakest ? fmtPct(sm.weakest.average) : undefined} tone="amber" />
       </div>}
-      {f.subjectAverages.length > 0 && <Card title="Subject by subject, over all exams" flush><DataTable rows={f.subjectAverages} rowKey="subject" columns={[{ label: 'Subject', render: (x) => <b>{x.subject}</b> }, { label: 'Average', render: (x) => fmtPct(x.average) }, { label: 'Highest', render: (x) => fmtPct(x.highest) }, { label: 'Lowest', render: (x) => fmtPct(x.lowest) }, { label: 'Exams', key: 'exams' }]} /></Card>}
+      {f.exams.length > 0 && <PerformanceView data={fromOverview(f)} who="staff" rankScope="class" />}
       {f.exams.length > 0 && <Card title="Rank in each exam" flush><DataTable rows={f.exams} rowKey="id" columns={[{ label: 'Exam', render: (e) => <b>{e.exam}</b> }, { label: 'Result', render: (e) => `${fmtPct(e.percentage)} ${e.grade || ''}` }, { label: 'Rank', render: (e) => (e.rank ? `${e.rank} of ${e.outOf}` : '—') }, { label: 'Outcome', render: (e) => <Badge tone={e.result === 'pass' ? 'green' : 'red'}>{label(e.result || '—')}</Badge> }]} /></Card>}
       <ClassTests tests={f.tests} />
       <Card title="Entered but not published yet" flush>

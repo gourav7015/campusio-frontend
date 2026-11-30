@@ -638,7 +638,7 @@ test('admin: everything hangs off the class — students, attendance, homework, 
   await expect(page).toHaveURL(/\/admin\/students\//);
   await expect(page.getByText('Attendance this year')).toBeVisible();
   await page.getByRole('tab', { name: 'Exams and marks' }).click();
-  await expect(page.getByText('Unit Test 1').first()).toBeVisible();
+  await expect(page.getByRole('heading', { name: /Unit Test 1/ }).first()).toBeVisible();
   await page.getByRole('tab', { name: 'Library' }).click();
   await expect(page.getByRole('cell', { name: /Issued|issued/ }).first().or(page.getByText('has not borrowed')).first()).toBeVisible();
   await page.getByRole('tab', { name: 'Bus' }).click();

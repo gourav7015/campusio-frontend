@@ -1,3 +1,4 @@
+import { useMemo } from 'react';
 import { Async, Badge, Button, Card, DataTable, Empty, Stat, fmtDate, fmtMoney, label, statusTone, useAction } from './ui.jsx';
 import { ClassTests } from './ClassTests.jsx';
 import FeeSchedule from './FeeSchedule.jsx';
@@ -7,6 +8,8 @@ import { useOffice } from '../context/ClassOffice.jsx';
 import Heatmap from './Heatmap.jsx';
 import { BarsChart } from './Charts.jsx';
 import { SubjectAttendance, EarlierDays } from './SubjectAttendance.jsx';
+import PerformanceView from './PerformanceView.jsx';
+import { fromOverview } from './performanceData.js';
 
 const tone = (p) => (p == null ? '' : p >= 75 ? 'green' : p >= 50 ? 'blue' : p >= 33 ? 'amber' : 'red');
 
@@ -47,12 +50,13 @@ export function AttendancePanel({ o }) {
 }
 
 export function ExamsPanel({ o }) {
+  const data = useMemo(() => fromOverview(o), [o]);
   if (!o.exams.length && !o.tests?.length) return <Empty title="No tests yet" />;
   return (
     <div className="stack">
       <ClassTests tests={o.tests} />
       {!o.exams.length && <Empty title="No published results yet" />}
-      {o.exams.length > 0 && <Card title="Performance across exams"><BarsChart data={o.exams.map((e) => ({ exam: e.exam, Percentage: e.percentage }))} x="exam" bars={[{ key: 'Percentage' }]} domain={[0, 100]} unit="%" /></Card>}
+      {o.exams.length > 0 && <PerformanceView data={data} who="staff" />}
       {o.exams.map((e) => (
         <Card key={e.id} title={`${e.exam} — ${e.percentage}% · Grade ${e.grade} · ${label(e.result)}`} flush>
           <DataTable rows={e.subjects} rowKey="subject" columns={[
