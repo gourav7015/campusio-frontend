@@ -3,68 +3,76 @@ import { Link } from 'react-router-dom';
 import { useApi } from '../../hooks/useApi.js';
 import { useLookups } from '../../hooks/useLookups.js';
 import { post } from '../../api/client.js';
-import { Async, Badge, Button, Card, ConfirmButton, DataTable, Field, PageHeader, Select, Stat, Tabs, useAction, fmtDate, fmtDateTime, label, Spinner } from '../../components/ui.jsx';
+import { Async, Badge, Button, Card, ConfirmButton, DataTable, Field, PageHeader, Select, Stat, Tabs, useAction, fmtDateTime, label, Spinner } from '../../components/ui.jsx';
 import { BarsChart } from '../../components/Charts.jsx';
 import NextYearModal from '../../components/NextYearModal.jsx';
-import PlacementBoard from '../../components/PlacementBoard.jsx';
+import PlacementBoard, { WaitingList } from '../../components/PlacementBoard.jsx';
 import AuditLog from '../../components/AuditLog.jsx';
 import ExportCentre from '../../components/ExportCentre.jsx';
 import { parseCsv, toCsvText, saveText } from '../../lib.js';
 
 // ───────────── Year-end promotion ─────────────
 /**
- * Classes finish their academic year on their own dates, so the office promotes class by class: choose the classes, review their students, confirm.
- * A class already moved (by its class teacher or earlier) is left alone, and the old year stays open until every class has left it.
+ * One current session at a time. At the end of it the whole school moves together: every class goes to its next class, the old session closes and the new one becomes
+ * current in the same step. Class 10 chooses a stream: choices can be noted beforehand (the draft below), and anyone not decided waits on a list and is placed after the move.
  */
-const STATUS_TONE = { upcoming: '', active: 'green', promotion_in_progress: 'amber', completed: 'blue', archived: '' };
+const ACTION_LABEL = { promote: 'Promote', retain: 'Repeat the class', complete: 'Finish school', transfer_out: 'Transfer out', withdraw: 'Withdraw', hold: 'Wait for a stream' };
+const where = (i) => (i.action === 'promote' ? i.toClass : i.action === 'retain' ? `Repeats ${i.fromClass}` : i.action === 'complete' ? 'Finishes school' : i.action === 'hold' ? (i.toClass ? `${i.toClass}, section to be chosen` : 'Waiting for a stream') : i.action === 'transfer_out' ? 'Leaves (transferred out)' : 'Leaves (withdrawn)');
 export function Promotion() {
   const L = useLookups();
   const [from, setFrom] = useState(''); const [to, setTo] = useState('');
-  const progress = useApi(from ? '/api/school/promotions/progress' : null, { yearId: from });
-  const setup = useApi(from && to ? '/api/school/offerings/structure' : null, { yearId: to }); // is the next year set up: sections, subjects, class teachers, subject teachers
   const [anyway, setAnyway] = useState(false);
-  const [picked, setPicked] = useState([]);
   const [plan, setPlan] = useState(null); const [items, setItems] = useState([]);
-  const [opts, setOpts] = useState({ closeFromYear: false, makeCurrent: false });
   const [run, busy] = useAction();
   const [done, setDone] = useState(null);
   const [next, setNext] = useState(false);
-  // students can only move forward: the target must be a later year that is not closed
-  const fromYear = L.years.find((y) => y._id === from);
-  const toOptions = fromYear ? L.years.filter((y) => y.startDate > fromYear.startDate && y.status !== 'closed').map((y) => ({ value: y._id, label: y.name })) : [];
-  const classes = progress.data?.classes || [];
-  const totalWaiting = classes.reduce((a, c) => a + c.waiting, 0);
-  const toggle = (id) => setPicked((p) => (p.includes(id) ? p.filter((x) => x !== id) : [...p, id]));
-  const preview = async () => { const r = await run(() => post('/api/school/promotions/preview', { fromYearId: from, toYearId: to, classIds: picked })); if (r) { setPlan(r); setItems(r.items); setDone(null); setAnyway(false); setOpts((o) => ({ ...o, closeFromYear: false })); } };
+  // the session being moved out of is the current one; the one it moves into is the next that has not started
+  const current = L.years.find((y) => y.isCurrent);
+  const fromId = from || current?._id || '';
+  const fromYear = L.years.find((y) => y._id === fromId);
+  const toOptions = fromYear ? L.years.filter((y) => y.startDate > fromYear.startDate && y.status !== 'closed').sort((a, b) => a.startDate.localeCompare(b.startDate)).map((y) => ({ value: y._id, label: y.name })) : [];
+  const toId = to || (toOptions.length === 1 ? toOptions[0].value : '');
+  const setup = useApi(fromId && toId ? '/api/school/offerings/structure' : null, { yearId: toId }); // is the next session set up: sections, subjects, class teachers, subject teachers
+  const preview = async () => { const r = await run(() => post('/api/school/promotions/preview', { fromYearId: fromId, toYearId: toId })); if (r) { setPlan(r); setItems(r.items); setDone(null); setAnyway(false); } };
   const upd = (id, patch) => setItems((xs) => xs.map((i) => (i.enrolmentId === id ? { ...i, ...patch } : i)));
   const problems = items.filter((i) => (i.action === 'promote' || i.action === 'retain') && !i.toSectionId).length;
-  const remaining = totalWaiting - items.length; // students left in the old year after this promotion
-  // the classes students are going into (moving up, or repeating) and what the next year still lacks for them
+  // the classes students are going into and what the next session still lacks for them
   const goingTo = new Set(items.flatMap((i) => (i.action === 'promote' ? [String(i.toClassId)] : i.action === 'retain' ? [String(i.classId)] : [])));
   const lacking = (plan?.readiness || []).filter((r) => goingTo.has(String(r.classId)) && !r.ready);
   const commit = async () => {
-    const r = await run(() => post('/api/school/promotions/commit', { fromYearId: from, toYearId: to, classIds: picked, confirm: true, ...opts, acknowledgeGaps: anyway, items: items.map((i) => ({ enrolmentId: i.enrolmentId, action: i.action, toSectionId: ['promote', 'retain'].includes(i.action) ? i.toSectionId : undefined })) }));
-    if (r) { setDone(r); setPlan(null); setPicked([]); setAnyway(false); L.reload(); progress.reload(); setup.reload(); }
+    const r = await run(() => post('/api/school/promotions/commit', { fromYearId: fromId, toYearId: toId, confirm: true, acknowledgeGaps: anyway, items: items.map((i) => ({ enrolmentId: i.enrolmentId, action: i.action, toSectionId: ['promote', 'retain'].includes(i.action) ? i.toSectionId : undefined })) }));
+    if (r) { setDone(r); setPlan(null); setAnyway(false); setFrom(''); setTo(''); L.reload(); setup.reload(); }
   };
   const sectionsFor = (i) => plan.availableSections.filter((s) => (i.action === 'retain' ? s.className === i.fromClass : i.action === 'promote' ? s.className === i.toClass || !i.toClass : false));
+  const actionsFor = (i) => plan.actions.filter((a) => (a === 'hold' ? i.needsStream : a === 'promote' ? !i.needsStream || i.toSectionId : true));
+  // what will happen to each class, in school order
+  const summary = useMemo(() => {
+    const by = new Map();
+    for (const i of items) { const r = by.get(i.fromClass) || { cls: i.fromClass, n: 0, dest: new Map() }; r.n += 1; r.dest.set(where(i), (r.dest.get(where(i)) || 0) + 1); by.set(i.fromClass, r); }
+    const order = (plan?.classes || []).map((c) => c.className);
+    return [...by.values()].sort((a, b) => order.indexOf(a.cls) - order.indexOf(b.cls));
+  }, [items, plan]);
+  const count = (a) => items.filter((i) => i.action === a).length;
   return (
     <div className="stack">
-      <PageHeader title="Year-end promotion" subtitle="A class moves to the next year as a whole, all its sections together, on its own dates. Choose the classes, review each student, then confirm. Classes you leave out, and classes already moved, are not touched." />
+      <PageHeader title="Year-end promotion" subtitle="The whole school moves to the next session at once. Every class goes to its next class, the old session closes and the new one becomes current. Class 10 chooses a stream: note the choices here, and anyone not decided waits on a list until you place them." />
       {next && fromYear && <NextYearModal from={fromYear} onClose={() => setNext(false)} onCreated={(y) => { L.reload(); setTo(y._id); }} />}
-      <Card title="1. Which years">
+      {done && <div className="alert ok">The whole school moved from {done.fromYear} to {done.toYear}: {done.promoted} promoted, {done.retained} repeating, {done.completed} finished school, {done.waiting} waiting for a stream, {done.withdrawn + done.transferredOut} left. {done.toYear} is now the current session and {done.fromYear} is closed (read-only history).</div>}
+      <WaitingList onChanged={() => L.reload()} />
+      <Card title="1. Which sessions">
         <div className="row wrap">
-          <Field label="From academic year"><Select value={from} onChange={(e) => { setFrom(e.target.value); setTo(''); setPicked([]); setPlan(null); }} options={L.yearOptions} placeholder="Select" /></Field>
+          <Field label="Moving out of" hint="The current session"><Select value={fromId} onChange={(e) => { setFrom(e.target.value); setTo(''); setPlan(null); }} options={L.yearOptions} placeholder="Select" /></Field>
           <div style={{ alignSelf: 'end' }}><Button onClick={() => setNext(true)} disabled={!fromYear}>+ Create next year</Button></div>
-          <Field label="To academic year" hint={from && !toOptions.length ? 'No later year exists yet. Create the next academic year first.' : undefined}><Select value={to} onChange={(e) => { setTo(e.target.value); setPlan(null); }} options={toOptions} placeholder="Select" /></Field>
+          <Field label="Moving into" hint={fromId && !toOptions.length ? 'No later session exists yet. Create the next academic year first.' : undefined}><Select value={toId} onChange={(e) => { setTo(e.target.value); setPlan(null); }} options={toOptions} placeholder="Select" /></Field>
         </div>
-        <p className="small muted" style={{ marginTop: 10 }}>Don't have the next year yet? <b>Create next year</b> makes it and carries over the sections, subjects and teachers.</p>
+        <p className="small muted" style={{ marginTop: 10 }}>Don't have the next session yet? <b>Create next year</b> makes it and carries over the sections and subjects. Use <b>Add student</b> on the Students page for anyone joining the new session, and <b>Withdraw</b> or <b>Move section</b> on a student's page to remove or correct someone afterwards.</p>
       </Card>
-      {from && to && (
-        <Card title={`Is ${L.years.find((y) => y._id === to)?.name || 'the next year'} set up for the classes?`} action={<Link className="btn sm" to={`/admin/class-structure?year=${to}`}>Subjects and teachers</Link>}>
+      {fromId && toId && (
+        <Card title={`Is ${L.years.find((y) => y._id === toId)?.name || 'the next year'} set up for the classes?`} action={<Link className="btn sm" to={`/admin/class-structure?year=${toId}`}>Subjects and teachers</Link>}>
           <Async state={setup}>{(d) => (
             <div className="stack-sm">
-              <p className="muted" style={{ margin: 0 }}>Students move into sections that have their class teacher and each subject's teacher. The next year brings over the sections and subjects; teachers are assigned by hand.</p>
-              {d.classes.length === 0 ? <div className="alert">The next year has no sections yet. Create it from the previous year, or add its sections first.</div> : (
+              <p className="muted" style={{ margin: 0 }}>Students move into sections that have their class teacher and each subject's teacher. The next session brings over the sections and subjects; teachers are assigned by hand.</p>
+              {d.classes.length === 0 ? <div className="alert">The next session has no sections yet. Create it from the previous year, or add its sections first.</div> : (
                 <div className="row wrap" style={{ gap: 8 }}>
                   {d.classes.map((c) => {
                     const gaps = c.gaps.noClassTeacher.length + c.gaps.noTeacher.reduce((a, x) => a + x.sections.length, 0) + (c.gaps.noSubjects ? 1 : 0);
@@ -72,51 +80,37 @@ export function Promotion() {
                   })}
                 </div>
               )}
-              {d.summary.sectionsWithoutClassTeacher + d.summary.subjectsWithoutTeacher + d.summary.classesWithoutSubjects > 0 && <p className="small muted" style={{ margin: 0 }}>You can still promote now; you will be asked to confirm that the missing teachers will be assigned afterwards.</p>}
+              {d.summary.sectionsWithoutClassTeacher + d.summary.subjectsWithoutTeacher + d.summary.classesWithoutSubjects > 0 && <p className="small muted" style={{ margin: 0 }}>You can still move now; you will be asked to confirm that the missing teachers will be assigned afterwards.</p>}
             </div>
           )}</Async>
         </Card>
       )}
-      {done && <div className="alert ok">Promotion {done.fromYear} → {done.toYear} complete: {done.promoted} promoted, {done.retained} repeating, {done.completed} finished school, {done.withdrawn + done.transferredOut} left.</div>}
-      {from && (
-        <Card title="2. Which classes" flush action={<div className="row"><Button size="sm" onClick={() => setPicked(classes.filter((c) => c.waiting > 0 && c.sessionEnded).map((c) => c.classId))}>Classes whose session has ended</Button><Button size="sm" onClick={() => setPicked(classes.filter((c) => c.waiting > 0).map((c) => c.classId))}>All with students waiting</Button><Button size="sm" onClick={() => setPicked([])}>None</Button></div>}>
-          <Async skeleton="datatable" keep state={progress}>{() => (
-            <DataTable searchable={false} pageSize={50} rowKey="classId" rows={classes} empty="This year has no classes with sections yet" columns={[
-              { label: '', render: (c) => <input type="checkbox" aria-label={`Choose ${c.className}`} disabled={!c.waiting} checked={picked.includes(c.classId)} onChange={() => toggle(c.classId)} /> },
-              { label: 'Class', render: (c) => <b>{c.className}</b> },
-              { label: 'Status', render: (c) => <><Badge tone={STATUS_TONE[c.status]}>{c.statusLabel}</Badge>{c.sessionEnded && c.waiting > 0 && <div className="small muted">session ended</div>}</> },
-              { label: 'Session', render: (c) => <span style={{ whiteSpace: 'nowrap' }}>{fmtDate(c.startDate, true)} – {fmtDate(c.endDate, true)}{c.ownDates && <div className="small muted">its own dates</div>}</span> },
-              { label: 'Waiting', render: (c) => c.waiting }, { label: 'Moved', render: (c) => c.moved },
-            ]} />
-          )}</Async>
-        </Card>
-      )}
-      {from && to && <PlacementBoard fromYearId={from} toYearId={to} onChanged={() => setPlan(null)} />}
-      {from && to && (
-        <div className="row"><Button variant="primary" loading={busy} disabled={!picked.length} onClick={preview}>{picked.length ? `3. Preview ${picked.length} ${picked.length === 1 ? 'class' : 'classes'}` : '3. Preview (choose classes first)'}</Button></div>
+      {fromId && toId && <PlacementBoard fromYearId={fromId} toYearId={toId} onChanged={() => setPlan(null)} />}
+      {fromId && toId && (
+        <div className="row"><Button variant="primary" loading={busy} onClick={preview}>2. Preview the move</Button></div>
       )}
       {plan && (<>
-        <div className="grid g4"><Stat value={plan.summary.total} label="Students" /><Stat value={items.filter((i) => i.action === 'promote').length} label="To promote" tone="green" /><Stat value={items.filter((i) => i.action === 'retain').length} label="To repeat" /><Stat value={items.filter((i) => i.action === 'complete').length} label="Finishing school" /></div>
-        {items.some((i) => i.needsStream && i.action === 'promote' && !i.toSectionId) && <div className="alert">{items.filter((i) => i.needsStream && i.action === 'promote' && !i.toSectionId).length} students have not been placed in a stream and section yet. Record each student's choice on the placement draft above, then preview again.</div>}
-        <Card flush><DataTable rows={items} rowKey="enrolmentId" columns={[{ label: 'Student', render: (i) => <><b>{i.name}</b><div className="small muted">{i.admissionNo}</div></> }, { label: 'From', render: (i) => `${i.fromClass} ${i.fromSection}` },
-          { label: 'What happens', render: (i) => <Select aria-label={`What happens to ${i.name}`} value={i.action} onChange={(e) => { const action = e.target.value; const match = plan.items.find((p) => p.enrolmentId === i.enrolmentId); upd(i.enrolmentId, { action, toSectionId: action === 'promote' ? match?.toSectionId : undefined }); }} options={plan.actions.map((a) => ({ value: a, label: label(a) }))} /> },
-          { label: 'Goes to', render: (i) => (['promote', 'retain'].includes(i.action) ? <Select aria-label={`Section for ${i.name}`} value={i.toSectionId || ''} onChange={(e) => upd(i.enrolmentId, { toSectionId: e.target.value })} placeholder="Choose section" options={sectionsFor(i).map((x) => ({ value: x.id, label: `${x.className} ${x.name} (${x.yearName}) · ${x.planned}/${x.capacity} · ${x.classTeacher ? `class teacher ${x.classTeacher}` : 'no class teacher yet'}` }))} /> : <span className="muted">—</span>) },
-          { label: '', render: (i) => <>{i.warnings?.map((w) => <Badge key={w} tone="red">{w}</Badge>)}{i.notices?.map((w) => <Badge key={w} tone="amber">{w}</Badge>)}</> }]} /></Card>
-        <Card title="Left as they are">
-          <p className="small muted" style={{ margin: 0 }}>{plan.classes.filter((c) => !c.inScope).length ? plan.classes.filter((c) => !c.inScope).map((c) => `${c.className}: ${c.waiting ? `${c.waiting} students stay in ${plan.fromYear.name}` : c.moved ? 'already moved on' : 'nobody to move'}`).join(' · ') : 'Every class with students waiting is in this promotion.'}</p>
+        <div className="grid g4"><Stat value={plan.summary.total} label="Students" /><Stat value={count('promote')} label="To promote" tone="green" /><Stat value={count('hold')} label="Waiting for a stream" /><Stat value={count('retain') + count('complete')} label="Repeat or finish school" /></div>
+        <Card title="What happens to each class" flush>
+          <DataTable searchable={false} pageSize={50} rowKey="cls" rows={summary} columns={[{ label: 'Class', render: (r) => <b>{r.cls}</b> }, { label: 'Students', render: (r) => r.n }, { label: 'Goes to', render: (r) => [...r.dest.entries()].map(([k, n]) => `${k} (${n})`).join(' · ') }]} />
         </Card>
+        {count('hold') > 0 && <div className="alert">{count('hold')} students have no stream decided. They move out of {plan.fromYear.name} and wait on a list at the top of this page; place each one when the choice is made, or note it in the draft above first.</div>}
+        <Card title="Every student" flush><DataTable rows={items} rowKey="enrolmentId" columns={[{ label: 'Student', render: (i) => <><b>{i.name}</b><div className="small muted">{i.admissionNo}</div></> }, { label: 'From', render: (i) => `${i.fromClass} ${i.fromSection}` },
+          { label: 'What happens', render: (i) => <Select aria-label={`What happens to ${i.name}`} value={i.action} onChange={(e) => { const action = e.target.value; const match = plan.items.find((p) => p.enrolmentId === i.enrolmentId); upd(i.enrolmentId, { action, toSectionId: action === 'promote' ? match?.toSectionId : undefined }); }} options={actionsFor(i).map((a) => ({ value: a, label: ACTION_LABEL[a] || label(a) }))} /> },
+          { label: 'Goes to', render: (i) => (['promote', 'retain'].includes(i.action) ? <Select aria-label={`Section for ${i.name}`} value={i.toSectionId || ''} onChange={(e) => upd(i.enrolmentId, { toSectionId: e.target.value })} placeholder="Choose section" options={sectionsFor(i).map((x) => ({ value: x.id, label: `${x.className} ${x.name} (${x.yearName}) · ${x.planned}/${x.capacity} · ${x.classTeacher ? `class teacher ${x.classTeacher}` : 'no class teacher yet'}` }))} /> : <span className="muted">{i.action === 'hold' ? where(i) : '—'}</span>) },
+          { label: '', render: (i) => <>{i.warnings?.map((w) => <Badge key={w} tone="red">{w}</Badge>)}{i.notices?.map((w) => <Badge key={w} tone="amber">{w}</Badge>)}</> }]} /></Card>
         {lacking.length > 0 && (
-          <Card title="The next year is not fully set up for these classes">
+          <Card title="The next session is not fully set up for these classes">
             <ul style={{ margin: 0, paddingLeft: 18 }}>
               {lacking.map((r) => <li key={r.classId}><b>{r.className}</b>: {[r.noSubjects && 'no subjects yet', r.noClassTeacher.length > 0 && `no class teacher in ${r.noClassTeacher.join(', ')}`, ...r.noTeacher.map((x) => `no ${x.subject} teacher in ${x.sections.join(', ')}`)].filter(Boolean).join('; ')}</li>)}
             </ul>
-            <label className="row" style={{ marginTop: 10 }}><input type="checkbox" checked={anyway} onChange={(e) => setAnyway(e.target.checked)} /> Promote anyway: I will assign these teachers on <Link to={`/admin/class-structure?year=${to}`}>Subjects and teachers</Link></label>
+            <label className="row" style={{ marginTop: 10 }}><input type="checkbox" checked={anyway} onChange={(e) => setAnyway(e.target.checked)} /> Move anyway: I will assign these teachers on <Link to={`/admin/class-structure?year=${toId}`}>Subjects and teachers</Link></label>
           </Card>
         )}
         <Card><div className="stack-sm">
-          <label className="row"><input type="checkbox" checked={opts.makeCurrent} onChange={(e) => setOpts({ ...opts, makeCurrent: e.target.checked })} /> Show {plan.toYear.name} as the school's current year (what new admissions and the dashboard start on)</label>
-          <label className="row"><input type="checkbox" checked={opts.closeFromYear} disabled={remaining > 0} onChange={(e) => setOpts({ ...opts, closeFromYear: e.target.checked })} /> Close {plan.fromYear.name} (read-only history){remaining > 0 && <span className="small muted">&nbsp;· {remaining} students are still in classes that have not moved on</span>}</label>
-          <div className="row"><div className="grow" /><ConfirmButton variant="primary" disabled={problems > 0 || busy || (lacking.length > 0 && !anyway)} message={`Promote ${items.length} students of ${picked.length} ${picked.length === 1 ? 'class' : 'classes'}? Other classes are not touched.`} onConfirm={commit}>Promote {items.length} students</ConfirmButton></div>
+          <p style={{ margin: 0 }}>When you confirm, <b>every class moves together</b>: {plan.toYear.name} becomes the current session and {plan.fromYear.name} is closed as read-only history. Nothing is deleted; each student keeps their {plan.fromYear.name} record, marks and attendance.</p>
+          <div className="row"><div className="grow" /><ConfirmButton variant="primary" disabled={problems > 0 || busy || (lacking.length > 0 && !anyway)} message={`Move the whole school (${items.length} students) from ${plan.fromYear.name} to ${plan.toYear.name}? ${plan.fromYear.name} will be closed.`} onConfirm={commit}>Move everyone to {plan.toYear.name}</ConfirmButton></div>
+          {problems > 0 && <p className="small muted" style={{ margin: 0 }}>{problems} students going up or repeating still need a section. Choose it in the table above.</p>}
         </div></Card></>)}
     </div>
   );
