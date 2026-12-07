@@ -19,7 +19,7 @@ test('a class teacher gets a My class tab with the register, students and monito
   await expect(page).toHaveURL(/\/teacher\/my-class/);
   await expect(page.getByRole('heading', { name: 'My class' })).toBeVisible();
   await expect(page.getByText(/you are the class teacher/)).toBeVisible();
-  for (const t of ['Overview', 'Students', 'Attendance', 'Homework', 'Exam analysis', 'Enter marks', 'Class results', 'Library']) await expect(page.getByRole('tab', { name: t })).toBeVisible();
+  for (const t of ['Overview', 'Students', 'Attendance', 'Homework', 'Exam analysis', 'Enter marks', 'Results', 'Library']) await expect(page.getByRole('tab', { name: t })).toBeVisible();
   // the overview is the school office's own: the same numbers it shows for a class
   await expect(page.getByText("Attendance today")).toBeVisible();
   await expect(page.getByText('Ride the school bus')).toBeVisible();
@@ -74,7 +74,7 @@ test('a class teacher gets a My class tab with the register, students and monito
   await page.getByLabel('Monitors only').uncheck();
   await page.getByRole('tab', { name: 'Library' }).click();
   // the class results (overall because he is the class teacher)
-  await page.getByRole('tab', { name: 'Class results' }).click();
+  await page.getByRole('tab', { name: 'Results', exact: true }).click();
   await expect(page.getByText(/overall results \(you are the class teacher\)|No published results for this class yet/)).toBeVisible();
   // the marks of every subject of the class: more than the one he teaches
   await page.getByRole('tab', { name: 'Enter marks' }).click();

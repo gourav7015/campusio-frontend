@@ -1,4 +1,5 @@
 import { test, expect } from '@playwright/test';
+const API = process.env.API_URL || 'http://localhost:4010';
 import fs from 'node:fs';
 import { signIn, watch, SHOTS } from './helpers.js';
 
@@ -279,19 +280,37 @@ test('a wrongly sent class notice can be deleted: it disappears for students', a
   await expect(page.getByRole('cell', { name: `Admin mistake ${uid}` })).toHaveCount(0);
 });
 
-test('admin: subjects come from teachers (no master list); staff accounts for finance and library', async ({ page }) => {
+test('admin: a teacher is assigned only to a registered subject they teach; staff accounts for finance and library', async ({ page }) => {
   const problems = watch(page);
+  const tok = (await (await fetch(`${API}/api/auth/login`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ loginId: 'admin@gps.test', password: 'Admin@12345', portal: 'admin' }) })).json()).token;
+  const call = async (method, path, body) => (await fetch(`${API}${path}`, { method, headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${tok}` }, body: body ? JSON.stringify(body) : undefined })).json();
+  const robotics = `Robotics ${letters(uid)}`;
+  const subj = await call('POST', '/api/school/subjects', { name: robotics });
+  const priya = (await call('GET', '/api/school/teachers?q=Priya&limit=5')).items.find((t) => t.employeeId === 'T006');
   await signIn(page, 'admin', 'admin@gps.test', 'Admin@12345');
   await expect(page.getByRole('link', { name: 'Subjects', exact: true })).toHaveCount(0);
   await page.goto('/admin/assignments'); // the teacher-assignment list keeps its own address (the menu points at Subjects and teachers)
   await page.getByRole('button', { name: '+ Assign teacher to a subject' }).click();
   const asg = page.getByRole('dialog', { name: 'Assign teacher to a subject' }); // the page behind has filters with the same names
-  await asg.getByLabel('Teacher', { exact: true }).selectOption({ label: 'Priya Rao (T006)' });
   await asg.getByLabel('Section').selectOption({ index: 1 });
-  await asg.getByLabel('Subject', { exact: true }).fill(`Robotics ${letters(uid)}`);
+  await asg.getByLabel('Subject', { exact: true }).selectOption({ label: `${robotics} (${subj.code})` });
+  // nobody teaches Robotics yet: the teacher list is empty and says why
+  await expect(asg.getByText(/No teacher teaches this subject yet/)).toBeVisible();
+  await expect(asg.getByLabel('Teacher', { exact: true }).locator('option')).toHaveCount(1);
+  await asg.getByRole('button', { name: 'Save' }).click();
+  await expect(asg.getByText('Please check: Teacher')).toBeVisible(); // pressing Save says what is missing
+  await page.keyboard.press('Escape');
+  // once Priya Rao's profile lists the subject, she is the one teacher offered
+  await call('PATCH', `/api/school/teachers/${priya._id}`, { subjects: [...priya.subjectIds.map((x) => x.name), robotics] });
+  await page.goto('/admin/assignments');
+  await page.getByRole('button', { name: '+ Assign teacher to a subject' }).click();
+  await asg.getByLabel('Section').selectOption({ index: 1 });
+  await asg.getByLabel('Subject', { exact: true }).selectOption({ label: `${robotics} (${subj.code})` });
+  await expect(asg.getByLabel('Teacher', { exact: true }).locator('option')).toHaveText(['Select…', 'Priya Rao (T006)']);
+  await asg.getByLabel('Teacher', { exact: true }).selectOption({ label: 'Priya Rao (T006)' });
   await page.getByLabel('Periods per week').fill('2');
   await page.getByRole('dialog').getByRole('button', { name: 'Save' }).click();
-  await expect(page.getByRole('cell', { name: `Robotics ${letters(uid)}` })).toBeVisible(); // created on the spot
+  await expect(page.getByRole('cell', { name: robotics })).toBeVisible();
   // staff
   await page.goto('/admin/staff');
   await page.getByRole('button', { name: '+ Add sign-in' }).click();
@@ -334,7 +353,8 @@ test('finance: collect a payment (receipt), concession, reversal; the student se
   // concession needs a reason
   await page.getByRole('button', { name: 'Concession' }).first().click();
   await page.getByLabel(/Amount/).fill('500');
-  await expect(page.getByRole('dialog').getByRole('button', { name: 'Save' })).toBeDisabled();
+  await page.getByRole('dialog').getByRole('button', { name: 'Save' }).click(); // no reason yet: it says so
+  await expect(page.getByRole('dialog').getByText(/^Please check: /)).toBeVisible();
   await page.getByLabel('Reason').fill('Merit scholarship');
   await page.getByRole('dialog').getByRole('button', { name: 'Save' }).click();
   await expect(page.getByText(/Concession ₹500 — Merit scholarship/).first()).toBeVisible();
@@ -358,7 +378,8 @@ test('finance: collect a payment (receipt), concession, reversal; the student se
   await page.getByLabel('Search payments').fill(`UPI-${uid}`);
   const row = page.getByRole('row').filter({ hasText: `UPI-${uid}` });
   await row.getByRole('button', { name: 'Reverse' }).click();
-  await expect(page.getByRole('dialog').getByRole('button', { name: 'Reverse payment' })).toBeDisabled();
+  await page.getByRole('dialog').getByRole('button', { name: 'Reverse payment' }).click(); // no reason yet: it says so
+  await expect(page.getByRole('dialog').getByText(/^Please check: /)).toBeVisible();
   await page.getByLabel(/Reason/).fill('Entered against wrong student');
   await page.getByRole('dialog').getByRole('button', { name: 'Reverse payment' }).click();
   const both = page.getByRole('row').filter({ hasText: `UPI-${uid}` });
@@ -528,7 +549,9 @@ test('payroll: Finance defines a level, sets a salary, prepares the month, adds 
   await bd.getByRole('button', { name: 'Preview' }).click();
   await expect(bd.getByText(/\d+ people, ₹.* in all/)).toBeVisible();
   await bd.getByRole('button', { name: 'Add the bonus' }).click();
+  await expect(bd).toBeHidden(); // the page refreshes itself once the bonus is saved; type into the search only after that
   await expect(page.getByRole('row', { name: /Meera Gupta/ })).toContainText('₹1,18,000');
+  await page.waitForLoadState('networkidle');
   // the list can be narrowed to one person
   await page.getByLabel('Search people').fill('Meera');
   await expect(page.getByRole('row', { name: /Meera Gupta/ })).toBeVisible();
@@ -870,6 +893,12 @@ test('admin admits a student: auto-billed, must change password, honest empty st
   await signIn(page, 'admin', 'admin@gps.test', 'Admin@12345');
   await page.goto('/admin/students');
   await page.getByRole('button', { name: '+ Admit student' }).click();
+  // nothing is typed yet: pressing the button says what is missing instead of doing nothing; there is no admission or roll number to fill in
+  const form = page.getByRole('dialog', { name: 'Admit a student' });
+  await expect(form.getByLabel('Admission number')).toHaveCount(0); await expect(form.getByLabel('Roll number')).toHaveCount(0);
+  await form.getByRole('button', { name: 'Admit student' }).click();
+  await expect(form.getByRole('alert').filter({ hasText: 'The student cannot be admitted yet' })).toContainText('Full name');
+  await expect(form.getByText("Enter the guardian's email: sign-in codes and password resets go here")).toBeVisible();
   await page.getByLabel('Full name').fill(name);
   await page.getByLabel('Date of birth').fill('2014-06-15');
   await page.getByLabel(/Class and section/).selectOption({ label: 'Class 6 A · 4/40' });
@@ -880,10 +909,10 @@ test('admin admits a student: auto-billed, must change password, honest empty st
   const dlg = page.getByRole('dialog', { name: 'Admit a student' });
   await expect(dlg.getByText('Total to be billed')).toBeVisible();
   await dlg.getByLabel('Discount value').fill('10');
-  await expect(dlg.getByRole('button', { name: 'Admit student' })).toBeDisabled(); // no reason yet
+  await dlg.getByRole('button', { name: 'Admit student' }).click(); // no reason yet: the form says so
+  await expect(dlg.getByText('Give a reason of at least 3 characters for the discount')).toBeVisible();
   await dlg.getByLabel('Discount reason').fill('Staff child');
   await expect(dlg.getByText('Personal discount on tuition', { exact: true })).toBeVisible();
-  await expect(dlg.getByRole('button', { name: 'Admit student' })).toBeEnabled();
   await page.getByRole('dialog').getByRole('button', { name: 'Admit student' }).click();
   const creds = page.getByRole('dialog', { name: 'Student admitted' });
   await expect(creds).toContainText('Temporary password');

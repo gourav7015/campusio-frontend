@@ -1,4 +1,4 @@
-import { createContext, useCallback, useContext, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react';
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { AlertTriangle } from 'lucide-react';
 import { Button } from './button';
 import { Dialog, DialogBody, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from './dialog';
@@ -45,6 +45,15 @@ export function DialogsProvider({ children }: { children: ReactNode }) {
     finish(text);
   };
   const danger = pending?.kind === 'confirm' && pending.options.danger;
+  // a dialog opened from a menu can lose focus to the page while the menu closes: put it back inside, on the field or the main button
+  useEffect(() => {
+    if (!pending) return undefined;
+    const t = setTimeout(() => {
+      const root = document.querySelector('[role="dialog"]');
+      if (root && !root.contains(document.activeElement)) (root.querySelector<HTMLElement>('textarea') || root.querySelector<HTMLElement>('button[type="submit"]'))?.focus();
+    }, 80);
+    return () => clearTimeout(t);
+  }, [pending]);
 
   return (
     <Ctx.Provider value={api}>

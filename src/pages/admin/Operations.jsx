@@ -85,13 +85,15 @@ function SubstituteModal({ L, onClose, onDone }) {
   const [entryId, setEntryId] = useState('');
   const dow = new Date(`${date}T00:00:00`).getDay() || 7;
   const candidates = (entries.data || []).filter((e) => e.day === dow);
+  const entry = candidates.find((e) => e._id === entryId);
+  const subOptions = entry ? L.teachers.filter((t) => t._id !== teacherId && (t.subjectIds || []).some((x) => x.name === entry.subject)).map((t) => ({ value: t._id, label: `${t.name} (${t.employeeId})` })) : [];
   return (
     <Modal title="Arrange a substitute" onClose={onClose} footer={<><Button onClick={onClose}>Cancel</Button><Button variant="primary" loading={busy} disabled={!entryId || !sub} onClick={async () => { const ok = await run(() => post('/api/school/substitutions', { entryId, date, substituteTeacherId: sub, reason: reason || undefined }), 'Substitute arranged'); if (ok) onDone(); }}>Save</Button></>}>
       <div className="stack">
         <Field label="Absent teacher"><Select value={teacherId} onChange={(e) => { setTeacherId(e.target.value); setEntryId(''); }} options={L.teacherOptions} placeholder="Select teacher" /></Field>
         <Field label="Date"><Input type="date" value={date} onChange={(e) => { setDate(e.target.value); setEntryId(''); }} /></Field>
         <Field label="Period to cover" hint={teacherId && !candidates.length ? 'This teacher has no periods on that weekday' : undefined}><Select value={entryId} onChange={(e) => setEntryId(e.target.value)} placeholder="Select period" options={candidates.map((e) => ({ value: e._id, label: `${L.sectionName(e.sectionId)} · ${e.subject}` }))} /></Field>
-        <Field label="Substitute teacher"><Select value={sub} onChange={(e) => setSub(e.target.value)} options={L.teacherOptions.filter((t) => t.value !== teacherId)} placeholder="Select teacher" /></Field>
+        <Field label="Substitute teacher" hint={!entryId ? 'Choose the period first: only teachers who teach its subject are listed' : subOptions.length ? undefined : `No other teacher teaches ${entry?.subject}. Add it to a teacher's subjects under People, Teachers.`}><Select value={sub} onChange={(e) => setSub(e.target.value)} options={subOptions} placeholder="Select teacher" /></Field>
         <Field label="Reason"><Input value={reason} onChange={(e) => setReason(e.target.value)} /></Field>
       </div>
     </Modal>

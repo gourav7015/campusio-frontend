@@ -20,7 +20,7 @@ export function Exams() {
   const setTab = (t) => setSp(t === 'analysis' ? {} : { tab: t });
   return (
     <div className="stack">
-      <Tabs tabs={[['analysis', 'Class analysis'], ['list', 'Examinations and marks']]} value={tab} onChange={setTab} />
+      <Tabs tabs={[['analysis', 'Class analysis'], ['list', 'Examinations']]} value={tab} onChange={setTab} />
       {tab === 'analysis' ? <ClassAnalysis /> : <ExamList />}
     </div>
   );
@@ -95,7 +95,8 @@ export function ExamDetail() {
   const { id } = useParams();
   const nav = useNavigate();
   const L = useLookups();
-  const [tab, setTab] = useState('datesheet');
+  const [sp] = useSearchParams();
+  const [tab, setTab] = useState(['datesheet', 'subjects', 'marks', 'results'].includes(sp.get('tab')) ? sp.get('tab') : 'datesheet'); // the Approvals page opens straight on the marks to review
   const ex = useApi(`/api/school/exams/${id}`);
   const sheets = useApi(tab === 'marks' ? `/api/school/exams/${id}/sheets` : null);
   const results = useApi(tab === 'results' ? `/api/school/exams/${id}/results` : null);

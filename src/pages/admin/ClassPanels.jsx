@@ -15,7 +15,7 @@ const sectionGaps = (c, s) => (s.classTeacher ? 0 : 1) + c.subjects.filter((sub)
 const first = (name) => String(name || '').split(' ')[0];
 
 /** The teacher chooser: a search box, the teachers with their weekly load, and (for a subject) a switch to set every section at once. */
-function TeacherPicker({ trigger, title, subtitle, teachers, currentId, loads, hint, canAll, onPick, onRemove, currentName }) {
+function TeacherPicker({ trigger, title, subtitle, teachers, currentId, loads, hint, canAll, onPick, onRemove, currentName, emptyText }) {
   const [open, setOpen] = useState(false);
   const [q, setQ] = useState(''); const [all, setAll] = useState(false); const [sure, setSure] = useState(false);
   const change = (o) => { setOpen(o); if (!o) { setQ(''); setAll(false); setSure(false); } };
@@ -30,7 +30,7 @@ function TeacherPicker({ trigger, title, subtitle, teachers, currentId, loads, h
           <div className="text-[15px] font-semibold">{title}</div>
           <label className="relative mt-2.5 block">
             <Search className="pointer-events-none absolute left-3 top-1/2 size-3.5 -translate-y-1/2 text-subtle" aria-hidden />
-            <input aria-label="Search teachers" placeholder="Search teachers" value={q} onChange={(e) => setQ(e.target.value)}
+            <input maxLength={100} aria-label="Search teachers" placeholder="Search teachers" value={q} onChange={(e) => setQ(e.target.value)}
               className="h-9 w-full rounded-full border-0 bg-muted pl-8 pr-3 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring" />
           </label>
           {hint && <p className="mb-0 mt-2 text-xs text-muted-foreground">{hint}</p>}
@@ -50,7 +50,7 @@ function TeacherPicker({ trigger, title, subtitle, teachers, currentId, loads, h
               </li>
             );
           })}
-          {!list.length && <li className="px-2 py-3 text-sm text-muted-foreground">{teachers.length ? 'No teacher found.' : 'No teacher can be chosen here.'}</li>}
+          {!list.length && <li className="px-2 py-3 text-sm text-muted-foreground">{teachers.length ? 'No teacher found.' : emptyText || 'No teacher can be chosen here.'}</li>}
         </ul>
         {(canAll || (currentId && onRemove)) && (
           <div className="flex flex-col border-t border-border p-1.5">
@@ -152,10 +152,12 @@ export function ClassPanel({ c, year, open, onToggle, onChange, teachers, loads,
   const CT_HINT = 'Teachers who are already in charge of another class are not listed: a teacher can be in charge of one class at a time.';
 
   /** The button that opens the picker for one subject in one section; `compact` is the cell of the whole-class table. */
+  // only the teachers who teach the subject (it is on their profile) are offered: a Hindi class gets a Hindi teacher
+  const teachersOf = (sub) => teachers.filter((t) => (t.subjectIds || []).some((x) => String(x._id || x) === String(sub.subjectId)));
   const subjectPicker = (sub, s, trigger) => {
     const t = teacherIn(sub, s);
     return (
-      <TeacherPicker trigger={trigger} title={sub.subject} subtitle={`${c.className}, Section ${s.name}`} teachers={teachers} loads={loads} currentId={t?.teacherId} currentName={t?.teacher} canAll={c.sections.length > 1}
+      <TeacherPicker trigger={trigger} title={sub.subject} subtitle={`${c.className}, Section ${s.name}`} teachers={teachersOf(sub)} emptyText={`No teacher teaches ${sub.subject} yet. Add ${sub.subject} to a teacher's subjects under People, Teachers.`} loads={loads} currentId={t?.teacherId} currentName={t?.teacher} canAll={c.sections.length > 1}
         onPick={(teacherId, all, name) => assign(sub, all ? sectionIds : [s.id], teacherId, name)} onRemove={t?.assignmentId ? () => unassign(t) : undefined} />
     );
   };

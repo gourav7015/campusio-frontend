@@ -128,7 +128,7 @@ export const PORTALS: Record<PortalKey, Portal> = {
       { label: 'Home', icon: LayoutDashboard, items: [{ ...dash('/student'), label: 'Home' }] },
       { label: 'Learning', icon: BookOpen, items: [
         { to: '/student/timetable', label: 'My timetable', icon: CalendarClock }, { to: '/student/homework', label: 'Homework', icon: NotebookPen }, 
-        { to: '/student/results', label: 'Results and class ranks', icon: Award }, { to: '/student/performance', label: 'My performance', icon: TrendingUp }, { to: '/student/class', label: 'Class analysis', icon: ChartPie },
+        { to: '/student/results', label: 'Results', icon: Award }, { to: '/student/performance', label: 'My performance', icon: TrendingUp }, { to: '/student/class', label: 'Class analysis', icon: ChartPie },
       ] },
       { label: 'School', icon: School, items: [
         { to: '/student/attendance', label: 'My attendance', icon: UserCheck }, { to: '/student/calendar', label: 'School calendar', icon: CalendarDays }, { to: '/student/announcements', label: 'Notices', icon: Megaphone },
@@ -217,7 +217,7 @@ export const flatNav = (p: Portal) => p.groups.flatMap((g) => g.items);
 
 /** Which sub-admin permission opens each School admin page. Pages not listed here belong to the full School Admin. */
 export const ADMIN_PAGE_PERMISSION: Record<string, string | string[] | null> = {
-  '/admin': null, '/admin/approvals': 'approvals', '/admin/years': 'academics', '/admin/class-structure': 'academics', '/admin/past-sessions': 'academics', '/admin/classes': 'academics', '/admin/timetable': 'academics', '/admin/promotion': 'academics',
+  '/admin': null, '/admin/approvals': ['approvals', 'teachers', 'leave_approval', 'staff_attendance', 'exams'], '/admin/years': 'academics', '/admin/class-structure': 'academics', '/admin/past-sessions': 'academics', '/admin/classes': 'academics', '/admin/timetable': 'academics', '/admin/promotion': 'academics',
   '/admin/students': 'students', '/admin/houses': 'students', '/admin/designations': ['teachers', 'staff_attendance'], '/admin/queries': ['communication', 'staff_attendance', 'teachers', 'leave_approval'], '/admin/employees': ['teachers', 'staff_attendance'], '/admin/import': 'students', '/admin/teachers': 'teachers', '/admin/leave': ['teachers', 'leave_approval', 'staff_attendance'],
   '/admin/support-staff': 'staff_attendance', '/admin/staff-attendance': 'staff_attendance', '/admin/attendance': ['attendance', 'staff_attendance'], '/admin/staff-leave': 'staff_attendance',
   '/admin/exams': 'exams', '/admin/announcements': 'communication', '/admin/events': 'communication', '/admin/messages': 'communication', '/admin/school-info': 'communication',

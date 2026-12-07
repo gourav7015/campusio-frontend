@@ -65,18 +65,34 @@ describe('DayList (timetable)', () => {
 
 describe('FormModal', () => {
   beforeEach(() => { vi.restoreAllMocks(); });
-  it('disables save until required fields are filled, coerces numbers and drops empty optionals', async () => {
+  it('never greys Save out silently: pressing it says what is missing; then it coerces numbers and drops empty optionals', async () => {
     const onSubmit = vi.fn().mockResolvedValue(true);
     const onClose = vi.fn();
-    render(<ToastProvider><FormModal title="New class" onClose={onClose} onSubmit={onSubmit} fields={[{ name: 'name', label: 'Name', required: true }, { name: 'level', label: 'Level', type: 'number' }, { name: 'note', label: 'Note' }]} /></ToastProvider>);
+    render(<ToastProvider><FormModal title="New class" onClose={onClose} onSubmit={onSubmit} fields={[{ name: 'name', label: 'Name', required: true }, { name: 'level', label: 'Level', type: 'number', min: 1, max: 12 }, { name: 'note', label: 'Note' }]} /></ToastProvider>);
     const save = screen.getByRole('button', { name: 'Save' });
-    expect(save).toBeDisabled();
-    fireEvent.change(screen.getByLabelText('Name'), { target: { value: 'Class 8' } });
-    fireEvent.change(screen.getByLabelText('Level'), { target: { value: '8' } });
     expect(save).toBeEnabled();
+    fireEvent.click(save);
+    expect(await screen.findByText('Please check: Name')).toBeInTheDocument(); // what is missing is named, and nothing was sent
+    expect(screen.getByText('This is needed')).toBeInTheDocument();
+    expect(onSubmit).not.toHaveBeenCalled();
+    fireEvent.change(screen.getByLabelText('Name'), { target: { value: 'Class 8' } });
+    fireEvent.change(screen.getByLabelText('Level'), { target: { value: '80' } });
+    fireEvent.click(save);
+    expect(await screen.findByText('Must be at most 12')).toBeInTheDocument();
+    expect(onSubmit).not.toHaveBeenCalled();
+    fireEvent.change(screen.getByLabelText('Level'), { target: { value: '8' } });
     fireEvent.click(save);
     await waitFor(() => expect(onSubmit).toHaveBeenCalledWith({ name: 'Class 8', level: 8 }));
     await waitFor(() => expect(onClose).toHaveBeenCalled());
+  });
+  it('shows what the server refused inside the dialog, and keeps it open', async () => {
+    const onSubmit = vi.fn().mockRejectedValue(new Error('Name is too long: at most 100 characters are allowed'));
+    const onClose = vi.fn();
+    render(<ToastProvider><FormModal title="New class" onClose={onClose} onSubmit={onSubmit} fields={[{ name: 'name', label: 'Name', required: true }]} /></ToastProvider>);
+    fireEvent.change(screen.getByLabelText('Name'), { target: { value: 'x' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    expect(await screen.findByText('Name is too long: at most 100 characters are allowed')).toBeInTheDocument();
+    expect(onClose).not.toHaveBeenCalled();
   });
   it('keeps the modal open and shows the server error when saving fails', async () => {
     const onClose = vi.fn();

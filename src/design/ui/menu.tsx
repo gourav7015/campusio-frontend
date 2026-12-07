@@ -8,8 +8,9 @@ const panel = 'z-50 overflow-hidden rounded-lg border border-border bg-card text
 
 export const DropdownMenu = M.Root;
 export const DropdownMenuTrigger = M.Trigger;
+// a dialog opened by a menu item keeps the focus: the menu must not give it back to its button
 export const DropdownMenuContent = forwardRef<ElementRef<typeof M.Content>, ComponentPropsWithoutRef<typeof M.Content>>(({ className, sideOffset = 6, ...p }, ref) => (
-  <M.Portal><M.Content ref={ref} sideOffset={sideOffset} className={cn(panel, 'min-w-[200px] p-1', className)} {...p} /></M.Portal>
+  <M.Portal><M.Content ref={ref} sideOffset={sideOffset} className={cn(panel, 'min-w-[200px] p-1', className)} onCloseAutoFocus={(e) => { if (document.querySelector('[role="dialog"]')) e.preventDefault(); }} {...p} /></M.Portal>
 ));
 DropdownMenuContent.displayName = 'DropdownMenuContent';
 export const DropdownMenuItem = forwardRef<ElementRef<typeof M.Item>, ComponentPropsWithoutRef<typeof M.Item> & { danger?: boolean }>(({ className, danger, ...p }, ref) => (

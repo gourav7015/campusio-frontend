@@ -4,8 +4,10 @@ import { cn } from '../lib/cn';
 
 const control = 'w-full rounded-md border border-input bg-card px-3 text-sm text-foreground shadow-xs transition-[border-color,box-shadow] duration-150 placeholder:text-subtle hover:border-subtle focus-visible:border-primary focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-primary/20 disabled:cursor-not-allowed disabled:bg-muted disabled:text-muted-foreground aria-[invalid=true]:border-danger aria-[invalid=true]:ring-danger/20';
 
+const TEXT_MAX: Record<string, number> = { text: 150, search: 100, email: 254, tel: 20, url: 300, password: 128 };
+/** Every text box has a ceiling unless the form sets one: a pasted novel or a held-down key never reaches the server. */
 export const Input = forwardRef<HTMLInputElement, InputHTMLAttributes<HTMLInputElement>>(({ className, type = 'text', ...p }, ref) => (
-  <input ref={ref} type={type} className={cn(control, 'h-9', className)} {...p} />
+  <input ref={ref} type={type} maxLength={TEXT_MAX[type]} className={cn(control, 'h-9', className)} {...p} />
 ));
 Input.displayName = 'Input';
 
@@ -14,7 +16,7 @@ export const PasswordInput = forwardRef<HTMLInputElement, InputHTMLAttributes<HT
   const [show, setShow] = useState(false);
   return (
     <div className="relative">
-      <Input ref={ref} type={show ? 'text' : 'password'} className={cn('pr-10', className)} {...p} />
+      <Input ref={ref} type={show ? 'text' : 'password'} maxLength={128} className={cn('pr-10', className)} {...p} />
       <button type="button" onClick={() => setShow((v) => !v)} aria-label={show ? 'Hide password' : 'Show password'} aria-pressed={show}
         className="absolute right-1 top-1/2 grid size-8 -translate-y-1/2 place-items-center rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
         {show ? <EyeOff className="size-4" aria-hidden /> : <Eye className="size-4" aria-hidden />}
@@ -25,7 +27,7 @@ export const PasswordInput = forwardRef<HTMLInputElement, InputHTMLAttributes<HT
 PasswordInput.displayName = 'PasswordInput';
 
 export const Textarea = forwardRef<HTMLTextAreaElement, TextareaHTMLAttributes<HTMLTextAreaElement>>(({ className, ...p }, ref) => (
-  <textarea ref={ref} className={cn(control, 'min-h-[88px] py-2', className)} {...p} />
+  <textarea ref={ref} maxLength={2000} className={cn(control, 'min-h-[88px] py-2', className)} {...p} />
 ));
 Textarea.displayName = 'Textarea';
 

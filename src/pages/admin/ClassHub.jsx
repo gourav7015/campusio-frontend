@@ -184,7 +184,6 @@ function SectionSubjects({ o, sectionId, onChange }) {
   const [run] = useAction();
   const year = L.currentYear?._id;
   const asg = useApi(year ? '/api/school/teaching-assignments' : null, { sectionId, yearId: year, open: 'true' });
-  const names = L.subjects.filter((x) => x.status === 'active').map((x) => x.name);
   const reload = () => { asg.reload(); onChange(); };
   return (
     <div className="stack">
@@ -198,9 +197,11 @@ function SectionSubjects({ o, sectionId, onChange }) {
           { label: '', render: (a) => <ConfirmButton size="sm" message="End this assignment today? Future timetable periods will need a new teacher." onConfirm={async () => { await run(() => post(`/api/school/teaching-assignments/${a._id}/end`, {}), 'Assignment ended'); reload(); }}>End</ConfirmButton> },
         ]} />}</Async>
       </Card>
-      {modal === 'asg' && <FormModal title="Assign teacher to a subject" fields={[{ name: 'teacherId', label: 'Teacher', type: 'select', options: L.teacherOptions, required: true },
-        { name: 'subject', label: 'Subject', required: true, list: 'subject-names', hint: 'Pick an existing subject or type a new one, e.g. Mathematics' }, { name: 'weeklyPeriods', label: 'Periods per week', type: 'number', min: 1, default: 5 }, { name: 'effectiveFrom', label: 'From', type: 'date', default: today() }]}
-        onClose={() => setModal(null)} onSubmit={async (v) => { await post('/api/school/teaching-assignments', { ...v, sectionId }); reload(); L.reload(); return true; }}><datalist id="subject-names">{names.map((n) => <option key={n} value={n} />)}</datalist></FormModal>}
+      {modal === 'asg' && <FormModal title="Assign teacher to a subject" fields={[
+        { name: 'subjectId', label: 'Subject', type: 'select', options: L.subjectOptions, required: true, clears: ['teacherId'] },
+        { name: 'teacherId', label: 'Teacher', type: 'select', options: (v) => L.teacherOptionsFor(v.subjectId), required: true, hint: (v) => (!v.subjectId ? 'Choose the subject first: only teachers who teach it are listed' : L.teacherOptionsFor(v.subjectId).length ? undefined : 'No teacher teaches this subject yet. Add it to a teacher\'s subjects under People, Teachers.') },
+        { name: 'weeklyPeriods', label: 'Periods per week', type: 'number', min: 1, max: 20, default: 5 }, { name: 'effectiveFrom', label: 'From', type: 'date', default: today() }]}
+        onClose={() => setModal(null)} onSubmit={async (v) => { await post('/api/school/teaching-assignments', { ...v, sectionId }); reload(); L.reload(); return true; }} />}
       {modal === 'ct' && <FormModal title="Class teacher" fields={[{ name: 'teacherId', label: 'Teacher', type: 'select', options: L.teacherOptions, required: true }, { name: 'effectiveFrom', label: 'Effective from', type: 'date', default: today() }]}
         onClose={() => setModal(null)} onSubmit={async (v) => { await put(`/api/school/sections/${sectionId}/class-teacher`, v); reload(); return true; }} />}
     </div>

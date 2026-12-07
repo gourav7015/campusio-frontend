@@ -9,7 +9,8 @@ test('a new examination can be made for one class, several, or all classes at on
   const dlg = page.getByRole('dialog');
   await dlg.getByLabel('Name').fill('School-wide Test');
   const save = dlg.getByRole('button', { name: 'Save' });
-  await expect(save).toBeDisabled();                      // no class chosen yet
+  await save.click();                                     // no class chosen yet: it says so and sends nothing
+  await expect(dlg.getByText(/^Please check: /)).toBeVisible();
   await expect(dlg.getByText('None chosen yet')).toBeVisible();
   await dlg.getByRole('button', { name: 'All classes' }).click();
   await expect(dlg.getByText(/^All \d+ chosen$/)).toBeVisible();

@@ -69,7 +69,7 @@ function AddLoginModal({ onClose, onCreated, initialRole = '' }) {
         <Field label="Desk" full><Select value={role} onChange={(e) => { setRole(e.target.value); setHolder(''); }} placeholder="Choose a desk" options={DESKS} /></Field>
         {role && (
           <Field label={office ? 'Employee who works the office desk' : 'Employee who runs this desk (optional)'} full hint={office ? 'Someone already on the staff list. They keep their own job title.' : 'You can leave this empty and assign someone later. Drivers and conductors cannot hold a desk.'}>
-            <Select value={holder} onChange={(e) => setHolder(e.target.value)} placeholder={office ? 'Choose an employee' : 'Nobody yet'} options={free.map((p) => ({ value: p._id, label: `${p.name} · ${[p.staffId, p.designation].filter(Boolean).join(' · ')}` }))} />
+            <Select value={holder} onChange={(e) => setHolder(e.target.value)} placeholder={office ? 'Choose an employee' : 'Nobody yet'} options={free.map((p) => ({ value: p._id, label: `${p.name} · ${[p.email, p.staffId, p.designation].filter(Boolean).join(' · ')}` }))} />
           </Field>
         )}
         {role && (
@@ -140,16 +140,18 @@ export function Staff() {
 /** Gives an officer desk (Finance, Library or Transport) to an employee who is already on the staff list. The sign-in stays the desk's. */
 function AssignEmployee({ desk, onClose, onDone }) {
   const people = useApi('/api/school/support-staff', { status: 'active', limit: 200 });
-  const free = (people.data?.items || []).filter((p) => !p.hasLogin && p.group !== 'transport');
+  const eligible = (people.data?.items || []).filter((p) => !p.hasLogin && p.group !== 'transport');
+  const free = eligible.filter((p) => p.email); // the desk's mail goes to its holder, so the holder needs an address
+  const noMail = eligible.length - free.length;
   const [pick, setPick] = useState('');
   const [run, busy] = useAction();
-  const save = async () => { const r = await run(() => post(`/api/school/staff/${desk._id}/assign`, { staffMemberId: pick }), `${free.find((p) => p._id === pick)?.name || 'The employee'} now holds the ${DESK_NAME[desk.role]}`); if (r) onDone(); };
+  const save = async () => { const r = await run(() => post(`/api/school/staff/${desk._id}/assign`, { staffMemberId: pick }), (x) => `${free.find((p) => p._id === pick)?.name || 'The employee'} now holds the ${DESK_NAME[desk.role]}. Its email is now ${x.email}${x.emailedTo ? ' and they were told by email' : ''}.`); if (r) onDone(); };
   return (
     <Modal title={`${desk.assigned ? 'Change' : 'Assign'} employee · ${DESK_NAME[desk.role]}`} onClose={onClose} footer={<><Button onClick={onClose}>Cancel</Button><Button variant="primary" loading={busy} disabled={!pick} onClick={save}>{desk.assigned ? 'Change employee' : 'Assign employee'}</Button></>}>
       <div className="stack">
-        <p className="muted" style={{ margin: 0 }}>{desk.assigned ? <>The {DESK_NAME[desk.role]} is held by <b>{desk.personName || desk.name}</b>. Choose who holds it now.</> : 'Choose the employee who runs this desk.'} The login id <b>{desk.loginId}</b> and its password stay the same. {desk.role === 'staff' ? 'The employee keeps their own job title and the Staff portal opens for them.' : 'The employee\'s job title becomes the desk\'s title.'}</p>
+        <p className="muted" style={{ margin: 0 }}>{desk.assigned ? <>The {DESK_NAME[desk.role]} is held by <b>{desk.personName || desk.name}</b>. Choose who holds it now.</> : 'Choose the employee who runs this desk.'} The login id <b>{desk.loginId}</b> and its password stay the same. The desk's email becomes the employee's own, so sign-in codes and password mails go to them, and they are told by email now. {desk.role === 'staff' ? 'The employee keeps their own job title and the Staff portal opens for them.' : 'The employee\'s job title becomes the desk\'s title.'}</p>
         <Async skeleton="form" keep state={people}>{() => (free.length
-          ? <Field label="Employee" hint="Active staff who do not have a login or another desk. Drivers and conductors cannot hold an officer desk."><Select value={pick} onChange={(e) => setPick(e.target.value)} placeholder="Choose an employee" options={free.map((p) => ({ value: p._id, label: `${p.name} · ${[p.staffId, p.designation].filter(Boolean).join(' · ')}` }))} /></Field>
+          ? <Field label="Employee" hint={`Active staff with an email address who do not have a login or another desk. Drivers and conductors cannot hold an officer desk.${noMail ? ` ${noMail} more ${noMail === 1 ? 'person is' : 'people are'} not listed because there is no email address on their record: add one under Employees.` : ''}`}><Select value={pick} onChange={(e) => setPick(e.target.value)} placeholder="Choose an employee" options={free.map((p) => ({ value: p._id, label: `${p.name} · ${[p.email, p.staffId, p.designation].filter(Boolean).join(' · ')}` }))} /></Field>
           : <div className="alert">There is nobody free on the staff list. Add the person first under Employees, then come back.</div>)}</Async>
       </div>
     </Modal>

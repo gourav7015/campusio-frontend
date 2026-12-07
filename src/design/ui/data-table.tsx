@@ -66,7 +66,7 @@ export function DataTable<T>({ columns, data, loading, error, onRetry, searchPla
           {searchable && (
             <div className="relative w-full sm:w-72">
               <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-subtle" aria-hidden />
-              <input value={filter} onChange={(e) => { setFilter(e.target.value); table.setPageIndex(0); }} placeholder={searchPlaceholder} aria-label={searchPlaceholder}
+              <input maxLength={100} value={filter} onChange={(e) => { setFilter(e.target.value); table.setPageIndex(0); }} placeholder={searchPlaceholder} aria-label={searchPlaceholder}
                 className="h-9 w-full rounded-md border border-input bg-card pl-9 pr-3 text-sm placeholder:text-subtle hover:border-subtle focus-visible:border-primary focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-primary/20" />
             </div>
           )}

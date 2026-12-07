@@ -7,7 +7,7 @@ test('the exam dates live on the results page (no separate Examinations tab, the
   await expect(page.getByRole('link', { name: 'Examinations', exact: true })).toHaveCount(0);
   await page.goto('/student/exams');
   await expect(page).toHaveURL(/\/student\/results$/);
-  await expect(page.getByRole('heading', { name: 'Results, report cards and class ranks' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Results', exact: true })).toBeVisible();
   await expect(page.getByText('Coming up')).toBeVisible();
   await expect(page.getByRole('tab', { name: 'Upcoming' })).toHaveCount(0);
   await expect(page.getByRole('tab', { name: 'Completed' })).toHaveCount(0);

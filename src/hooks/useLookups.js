@@ -23,6 +23,8 @@ export function useLookups(yearId, { openYears = false, teachers: withTeachers =
       sectionOptions: (sections.data || []).filter((s) => s.status === 'active').map((s) => ({ value: s._id, label: `${sectionLabel(s)} · ${s.studentCount}/${s.capacity}` })),
       sectionName: (id) => { const s = (sections.data || []).find((x) => x._id === id); return s ? sectionLabel(s) : ''; },
       teacherOptions: (teachers.data?.items || []).map((t) => ({ value: t._id, label: `${t.name} (${t.employeeId})` })),
+      // only the teachers who teach a subject (it is on their profile): a Hindi class is offered Hindi teachers only
+      teacherOptionsFor: (subjectId) => (teachers.data?.items || []).filter((t) => subjectId && (t.subjectIds || []).some((x) => String(x._id || x) === String(subjectId))).map((t) => ({ value: t._id, label: `${t.name} (${t.employeeId})` })),
       ready: !years.loading && !classes.loading && !sections.loading,
       reload: () => { years.reload(); classes.reload(); subjects.reload(); sections.reload(); teachers.reload(); },
     };

@@ -18,7 +18,7 @@ export function TeacherRemarks() {
   const q = useApi(`${T}/remarks`, { pending: pending || undefined }); const [run] = useAction();
   return (
     <div className="stack">
-      <PageHeader title="Remarks and guidelines" subtitle="Everything you have sent to families, and who has acknowledged it. Families are reminded every day until they do. Add a remark from a student's page." />
+      <PageHeader title="Remarks" subtitle="Everything you have sent to families, and who has acknowledged it. Families are reminded every day until they do. Add a remark from a student's page." />
       <Tabs tabs={[['all', 'Everything'], ['pending', 'Not acknowledged yet']]} value={pending ? 'pending' : 'all'} onChange={(t) => setPending(t === 'pending')} />
       <Card flush><Async skeleton="datatable" state={q} empty={<Empty title="Nothing here">Open a student from My classes to add a remark.</Empty>}>{(rows) => <DataTable rows={rows} empty="Nothing here" columns={[
         { label: 'Date', render: (r) => fmtDate(r.date, true) }, { label: 'Student', render: (r) => <Link to={`/teacher/students/${r.studentId}`}><b>{r.student}</b></Link> }, { label: 'Kind', render: (r) => label(r.category) }, { label: 'Message', key: 'text' },
@@ -58,13 +58,14 @@ function SwapModal({ onClose, onDone }) {
   const mine = useApi(`${T}/swaps/periods`, { date });
   const theirs = useApi(other ? `${T}/swaps/periods` : null, { date, teacherId: other });
   const [run, busy] = useAction();
+  const fromPeriod = (mine.data || []).find((p) => p.entryId === from);
   const opt = (p) => ({ value: p.entryId, label: `${p.period} (${p.time}) · ${p.section} · ${p.subject || ''}` });
   return (
     <Modal wide title="Ask for a period swap" onClose={onClose} footer={<><Button onClick={onClose}>Cancel</Button><Button variant="primary" loading={busy} disabled={!from || !other} onClick={async () => { const r = await run(() => post(`${T}/swaps`, { date, fromEntryId: from, toTeacherId: other, ...(back ? { toEntryId: back } : {}), ...(reason.trim() ? { reason: reason.trim() } : {}) }), 'Request sent'); if (r) { onDone(); onClose(); } }}>Send request</Button></>}>
       <div className="form-grid">
         <Field label="Date"><Input type="date" value={date} min={todayStr()} onChange={(e) => { setDate(e.target.value); setFrom(''); setBack(''); }} /></Field>
         <Field label="Your period to hand over"><Select value={from} onChange={(e) => setFrom(e.target.value)} placeholder={mine.data?.length ? 'Choose a period' : 'You have no periods that day'} options={(mine.data || []).map(opt)} /></Field>
-        <Field label="Ask this teacher"><Select value={other} onChange={(e) => { setOther(e.target.value); setBack(''); }} placeholder="Choose a colleague" options={(colleagues.data || []).map((c) => ({ value: c._id, label: c.name }))} /></Field>
+        <Field label="Ask this teacher" hint={fromPeriod ? `Only teachers who teach ${fromPeriod.subject}` : 'Choose your period first: only teachers who teach its subject are listed'}><Select value={other} onChange={(e) => { setOther(e.target.value); setBack(''); }} placeholder="Choose a colleague" options={(colleagues.data || []).filter((c) => !fromPeriod || (c.subjects || []).includes(fromPeriod.subject)).map((c) => ({ value: c._id, label: c.name }))} /></Field>
         <Field label="In return, you take one of theirs (optional)"><Select value={back} onChange={(e) => setBack(e.target.value)} placeholder="No, just cover mine" options={(theirs.data || []).map(opt)} /></Field>
         <Field label="Reason" full><Input value={reason} onChange={(e) => setReason(e.target.value)} placeholder="e.g. I will be at a workshop" /></Field>
       </div>

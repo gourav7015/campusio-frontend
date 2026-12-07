@@ -14,7 +14,9 @@ const A = '/api/school';
 
 // ───────────── approvals inbox ─────────────
 const APPROVAL_STATUS = [{ value: 'all', label: 'All' }, { value: 'pending', label: 'Waiting for you' }, { value: 'approved', label: 'Approved' }, { value: 'rejected', label: 'Rejected' }];
-const APPROVAL_KIND = [{ value: 'all', label: 'All kinds' }, { value: 'expenses', label: 'Expenses' }, { value: 'vendors', label: 'Vendors' }, { value: 'swaps', label: 'Period swaps' }, { value: 'exceptions', label: 'Attendance on a closed day' }];
+const APPROVAL_KIND = [{ value: 'all', label: 'All kinds' }, { value: 'expenses', label: 'Expenses' }, { value: 'vendors', label: 'Vendors' }, { value: 'swaps', label: 'Period swaps' }, { value: 'exceptions', label: 'Attendance on a closed day' }, { value: 'teacherLeaves', label: "Teachers' leave" }, { value: 'staffLeaves', label: 'Staff leave' }, { value: 'marksSheets', label: 'Marks to review' }];
+const LEAVE_TYPE = { casual: 'Casual', sick: 'Sick', earned: 'Earned', other: 'Other', unpaid: 'Unpaid' };
+const KINDS = ['expenses', 'vendors', 'swaps', 'exceptions', 'teacherLeaves', 'staffLeaves', 'marksSheets'];
 
 /** What was decided, by whom and when (and why, for a rejection): shown in place of the buttons once a request is decided. */
 const decision = (r) => (r.status === 'approved' || r.status === 'rejected'
@@ -32,13 +34,29 @@ export function Approvals() {
     await run(() => post(path, { approve, note }), approve ? 'Approved' : 'Rejected'); q.reload();
   };
   const buttons = (path, what, r) => (r && r.status !== 'pending' ? decision(r) : <div className="row"><Button size="sm" variant="primary" onClick={() => decide(path, true, what)}>Approve</Button><Button size="sm" variant="danger" onClick={() => decide(path, false, what)}>Reject</Button></div>);
+  /** Leave is decided on its own routes (the same ones the Leave pages use): approve at once, or reject with a reason the person is told. */
+  const leaveButtons = (r) => {
+    if (r.status !== 'pending') return decision(r);
+    const go = async (approve) => {
+      let remark;
+      if (!approve) { remark = await dlg.prompt(`Why is this leave being rejected? (${r.who} is told)`, { title: 'Reason', required: true }); if (!remark) return; }
+      await run(() => post(`${A}/${r.path}`, { decision: approve ? 'approve' : 'reject', remark }), approve ? 'Leave approved' : 'Leave rejected'); q.reload();
+    };
+    return <div className="row"><Button size="sm" variant="primary" onClick={() => go(true)}>Approve</Button><Button size="sm" variant="danger" onClick={() => go(false)}>Reject</Button></div>;
+  };
+  const leaveRows = () => [
+    { label: 'Who', render: (x) => <><b>{x.who}</b>{x.group === 'transport' && <Badge tone="blue">Transport</Badge>}<div className="small muted">{x.code || ''}</div></> },
+    { label: 'Leave', render: (x) => <>{LEAVE_TYPE[x.leaveType] || x.leaveType}{x.halfDay ? ' (half day)' : ''}<div className="small muted">{fmtDate(x.startDate, true)}{x.endDate !== x.startDate ? ` to ${fmtDate(x.endDate, true)}` : ''} · {x.days} day{x.days === 1 ? '' : 's'}</div></> },
+    { label: 'Reason', key: 'reason' }, { label: 'Applied', render: (x) => fmtDate(x.createdAt, true) },
+    { label: '', render: leaveButtons },
+  ];
   return (
     <div className="stack">
-      <PageHeader title="Approvals" subtitle="Expenses and vendors from Finance, period swaps and attendance on days the school is closed: what waits for your decision, and what you decided before" actions={<>
+      <PageHeader title="Approvals" subtitle="Everything that needs the office to decide: expenses and vendors from Finance, teachers' and staff leave, marks handed in for review, period swaps and attendance on closed days. What waits for you, and what you decided before" actions={<>
         <Select aria-label="Status" value={status} onChange={(e) => setStatus(e.target.value)} options={APPROVAL_STATUS} />
         <Select aria-label="Kind" value={kind} onChange={(e) => setKind(e.target.value)} options={APPROVAL_KIND} /></>} />
       <Async skeleton="datatable" state={q}>{(d) => (<>
-        {(() => { const shown = ['expenses', 'vendors', 'swaps', 'exceptions'].filter((k) => kind === 'all' || kind === k).reduce((n, k) => n + d.counts[k], 0);
+        {(() => { const shown = KINDS.filter((k) => kind === 'all' || kind === k).reduce((n, k) => n + d.counts[k], 0);
           return shown === 0 && <Card><Empty title={status === 'pending' ? 'Nothing is waiting for you' : 'Nothing to show'}>{status === 'pending' ? 'New requests appear here and in your notifications.' : 'No request matches these filters yet. Decisions you make are kept here.'}</Empty></Card>; })()}
         {d.counts.expenses > 0 && (kind === 'all' || kind === 'expenses') && <Card title={`Expenses (${d.counts.expenses})`} flush><DataTable rows={d.expenses} columns={[
           { label: 'Date', render: (e) => fmtDate(e.date) }, { label: 'Expense', render: (e) => <><b>{e.title}</b> {e.nature === 'capital' && <Badge tone="blue">Capital</Badge>}<div className="small muted">{e.department}{e.work ? ` · ${e.work}` : ''}{e.vendor ? ` · ${e.vendor}` : ''}{e.billNo ? ` · bill ${e.billNo}` : ''}</div></> },
@@ -55,6 +73,11 @@ export function Approvals() {
           { label: 'Reason', key: 'reason' }, { label: '', render: (s) => buttons(`${A}/approvals/swaps/${s._id}`, 'swap', s) }]} /></Card>}
         {d.counts.exceptions > 0 && (kind === 'all' || kind === 'exceptions') && <Card title={`Attendance on a closed day (${d.counts.exceptions})`} flush><DataTable rows={d.exceptions} columns={[
           { label: 'Date', render: (e) => fmtDate(e.date, true) }, { label: 'Class', key: 'section' }, { label: 'Asked by', key: 'requestedByName' }, { label: 'Reason', key: 'reason' }, { label: '', render: (e) => buttons(`${A}/approvals/attendance-exceptions/${e._id}`, 'request', e) }]} /></Card>}
+        {d.counts.teacherLeaves > 0 && (kind === 'all' || kind === 'teacherLeaves') && <Card title={`Teachers' leave (${d.counts.teacherLeaves})`} flush><DataTable rows={d.teacherLeaves} columns={leaveRows()} /></Card>}
+        {d.counts.staffLeaves > 0 && (kind === 'all' || kind === 'staffLeaves') && <Card title={`Staff leave (${d.counts.staffLeaves})`} flush><DataTable rows={d.staffLeaves} columns={leaveRows()} /></Card>}
+        {d.counts.marksSheets > 0 && (kind === 'all' || kind === 'marksSheets') && <Card title={`Marks handed in for review (${d.counts.marksSheets})`} flush><DataTable rows={d.marksSheets} columns={[
+          { label: 'Examination', render: (m) => <><b>{m.exam}</b><div className="small muted">{m.subject}</div></> }, { label: 'Class', key: 'section' }, { label: 'Teacher', key: 'teacher' }, { label: 'Handed in', render: (m) => (m.submittedAt ? fmtDate(m.submittedAt, true) : '') },
+          { label: '', render: (m) => (m.status === 'pending' ? <Link className="btn primary sm" to={`/admin/exams/${m.examId}?tab=marks`}>Review marks</Link> : decision(m)) }]} /></Card>}
       </>)}</Async>
       <p className="small muted">You can also allow attendance on a closed day yourself from <Link to="/admin/classes">Classes and sections</Link>, or add school days on <Link to="/admin/events">Calendar and events</Link>.</p>
     </div>
@@ -138,10 +161,10 @@ function EditProfile() {
   return (
     <Card title="The page" action={<Button variant="primary" loading={busy} onClick={async () => { await run(() => put(`${A}/school-info`, { ...cur, sections: cur.sections.filter((s) => s.title.trim()) }), 'Saved'); setV(null); q.reload(); }}>Save</Button>}>
       <div className="form-grid">{PROFILE_FIELDS.map(([k, l]) => <Field key={k} label={l}><Input value={cur[k]} onChange={(e) => set(k, e.target.value)} /></Field>)}
-        <Field label="About the school" full><textarea rows={4} value={cur.about} onChange={(e) => set('about', e.target.value)} /></Field>
-        <Field label="Message from the principal" full><textarea rows={3} value={cur.principalMessage} onChange={(e) => set('principalMessage', e.target.value)} /></Field></div>
+        <Field label="About the school" full><textarea maxLength={2000} rows={4} value={cur.about} onChange={(e) => set('about', e.target.value)} /></Field>
+        <Field label="Message from the principal" full><textarea maxLength={2000} rows={3} value={cur.principalMessage} onChange={(e) => set('principalMessage', e.target.value)} /></Field></div>
       <div className="stack-sm" style={{ marginTop: 14 }}><b>Extra sections</b><span className="small muted">Facilities, transport routes, rules, achievements: anything families should know.</span>
-        {sections.map((s, i) => <div key={i} className="form-grid"><Field label="Title"><Input value={s.title} onChange={(e) => setSec(i, 'title', e.target.value)} /></Field><Field label="Text" full><textarea rows={2} value={s.body} onChange={(e) => setSec(i, 'body', e.target.value)} /></Field><Button size="sm" onClick={() => set('sections', sections.filter((_, j) => j !== i))}>Remove this section</Button></div>)}
+        {sections.map((s, i) => <div key={i} className="form-grid"><Field label="Title"><Input value={s.title} onChange={(e) => setSec(i, 'title', e.target.value)} /></Field><Field label="Text" full><textarea maxLength={2000} rows={2} value={s.body} onChange={(e) => setSec(i, 'body', e.target.value)} /></Field><Button size="sm" onClick={() => set('sections', sections.filter((_, j) => j !== i))}>Remove this section</Button></div>)}
         <div><Button size="sm" onClick={() => set('sections', [...sections, { title: '', body: '' }])}>+ Add a section</Button></div></div>
     </Card>
   );

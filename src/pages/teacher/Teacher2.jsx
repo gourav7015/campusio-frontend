@@ -109,7 +109,7 @@ function MaterialForm({ pairs, onClose, onDone }) {
         <Field label="File" hint="PDF, image, Office document (max 10 MB)"><input type="file" onChange={(e) => setFile(e.target.files[0] || null)} /></Field>
         <Field label="…or external link" hint="e.g. a video"><Input value={v.externalUrl} disabled={!!file} onChange={(e) => set('externalUrl', e.target.value)} placeholder="https://" /></Field>
         <Field label="Publication date"><Input type="date" value={v.publishDate} onChange={(e) => set('publishDate', e.target.value)} /></Field><Field label="Expiry date (optional)"><Input type="date" value={v.expiryDate} onChange={(e) => set('expiryDate', e.target.value)} /></Field>
-        <Field label="Description" full><textarea rows={2} value={v.description} onChange={(e) => set('description', e.target.value)} /></Field>
+        <Field label="Description" full><textarea maxLength={2000} rows={2} value={v.description} onChange={(e) => set('description', e.target.value)} /></Field>
       </div>
     </Modal>
   );
@@ -286,7 +286,7 @@ export function Performance({ sectionId: fixed, embedded } = {}) {
   return (
     <div className="stack">
       {!embedded && <PageHeader title="Student performance" subtitle="Published results only. Click a student to see every exam and every mark field." actions={tab === 'class' && <Select value={sid} onChange={(e) => setSectionId(e.target.value)} options={(classes.data || []).map((c) => ({ value: c.sectionId, label: `${c.className} ${c.section}` }))} aria-label="Class" />} />}
-      <Tabs tabs={[['class', 'Class results'], ['analytics', 'Charts and insights']]} value={tab} onChange={setTab} />
+      <Tabs tabs={[['class', embedded ? 'By student' : 'Class results'], ['analytics', 'Charts and insights']]} value={tab} onChange={setTab} />
       {tab === 'class' && <Async skeleton="datatable" keep state={matrix} empty={null}>{(m) => !m.exams.length ? <Empty title="No published results for this class yet">Results appear here once the school admin publishes them.</Empty> : (
         <Card title={`${mine?.className || ''} ${mine?.section || ''} — ${m.scope === 'overall' ? 'overall results (you are the class teacher)' : 'your subject only'}`} flush>
           <div className="card-b row wrap">
@@ -319,7 +319,7 @@ export function Leave() {
   const [modal, setModal] = useState(false); const [run] = useAction();
   return (
     <div className="stack">
-      <PageHeader title="Leave management" subtitle="Leave is approved by the school administrator" actions={<Button variant="primary" onClick={() => setModal(true)}>+ Apply for leave</Button>} />
+      <PageHeader title="Leave" subtitle="Leave is approved by the school administrator" actions={<Button variant="primary" onClick={() => setModal(true)}>+ Apply for leave</Button>} />
       <Async skeleton="stats" state={l}>{(d) => (<>
         <div className="grid g4">{Object.entries(d.balances).filter(([, b]) => b.allowance > 0).map(([k, b]) => <Stat key={k} value={b.remaining} label={`${label(k)} leave left`} sub={`${b.used} used of ${b.allowance}${b.granted ? ` (${b.granted} extra from the school)` : ''}`} />)}</div>
         {d.grants?.length > 0 && <Card title="Extra leave given to me this year" flush><DataTable rows={d.grants} rowKey="_id" columns={[{ label: 'Type', render: (g) => label(g.leaveType) }, { label: 'Days', key: 'days' }, { label: 'Reason', key: 'reason' }, { label: 'Given on', render: (g) => fmtDate(g.createdAt, true) }]} /></Card>}

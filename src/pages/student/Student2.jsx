@@ -44,7 +44,7 @@ export function StudentResults() {
   const Y = useYear();
   return (
     <div className="stack">
-      <PageHeader title="Results, report cards and class ranks" subtitle={Y.yearId ? 'An earlier academic year: its results are kept here' : `Only published results are shown.${Y.many ? '' : ' Results of earlier academic years are kept under the year list once you have been promoted.'}`} actions={Y.picker} />
+      <PageHeader title="Results" subtitle={Y.yearId ? 'An earlier academic year: its results are kept here' : `Only published results are shown.${Y.many ? '' : ' Results of earlier academic years are kept under the year list once you have been promoted.'}`} actions={Y.picker} />
       {!Y.yearId && <UpcomingExams />}
       <Tabs tabs={[['mine', 'My results'], ['class', 'All tests of my class']]} value={tab} onChange={setTab} />
       {tab === 'mine' ? <MyResults Y={Y} /> : <ClassResults Y={Y} />}

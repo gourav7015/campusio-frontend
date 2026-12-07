@@ -57,7 +57,7 @@ export function CommandSearch({ base, role, pages, compact }: { base: string; ro
           <D.Title className="sr-only">Search</D.Title>
           <div className="flex items-center gap-3 border-b border-border px-4">
             <Search className="size-4 text-subtle" aria-hidden />
-            <input autoFocus value={q} onChange={(e) => { setQ(e.target.value); setActive(0); }} onKeyDown={onKey} placeholder={pages ? 'Search pages, students, teachers, classes' : 'Search students, teachers, classes'} aria-label="Search"
+            <input maxLength={100} autoFocus value={q} onChange={(e) => { setQ(e.target.value); setActive(0); }} onKeyDown={onKey} placeholder={pages ? 'Search pages, students, teachers, classes' : 'Search students, teachers, classes'} aria-label="Search"
               className="h-12 w-full bg-transparent text-sm outline-none placeholder:text-subtle" role="combobox" aria-expanded aria-controls="search-results" aria-activedescendant={flat[active] ? `hit-${active}` : undefined} />
             <Kbd>Esc</Kbd>
           </div>

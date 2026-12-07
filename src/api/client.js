@@ -54,7 +54,11 @@ async function parseError(res) {
     return new ApiError('The server did not answer. Please try again in a moment.', res.status, 'UNREACHABLE');
   }
   if (res.status === 401 && session.token) session.onUnauthorized();
-  const detail = Array.isArray(body.details) && body.details[0]?.message ? ` (${body.details.map((d) => (d.path ? `${d.path}: ` : '') + d.message).join('; ')})` : '';
+  // the server words a failed check in plain language already; only an older bare "Validation failed" gets its details added
+  const detail = body.error === 'Validation failed' && Array.isArray(body.details) && body.details[0]?.message ? ` (${body.details.map((d) => (d.path ? `${d.path}: ` : '') + d.message).join('; ')})` : '';
+  // a failure on our side is said plainly, with the reference the school can quote, instead of the bare "Internal server error"
+  if (body.code === 'INTERNAL') return new ApiError(`Something went wrong on our side${body.requestId ? ` (reference ${String(body.requestId).slice(0, 8)})` : ''}. Please try again in a moment. If it keeps happening, tell the school office.`, res.status, body.code, body.details);
+  if (body.code === 'TIMEOUT') return new ApiError(body.error, res.status, body.code, body.details);
   return new ApiError((body.error || `Request failed (${res.status})`) + (body.code === 'VALIDATION' ? detail : ''), res.status, body.code, body.details);
 }
 

@@ -1,3 +1,4 @@
+import { defaultMax } from '../utils/limits.js';
 import { cloneElement, isValidElement, useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
 import { ArrowDown, ArrowUp, ArrowUpDown, Check, Copy, Inbox, Lock } from 'lucide-react';
 import { ErrorScreen, isConnectionProblem } from '../design/ErrorScreen';
@@ -59,18 +60,20 @@ export function Async({ state, children, empty, skeleton = 'list', keep = false 
 }
 
 /** Label + control. The label is tied to the control with htmlFor, so its accessible name is just the label text. */
-export function Field({ label, hint, children, full }) {
+/** `err` is what is wrong with this field right now: shown in red under it, and the field is marked invalid for screen readers. */
+export function Field({ label, hint, children, full, err }) {
   const id = useId();
-  const control = isValidElement(children) ? cloneElement(children, { id: children.props.id || id, ...(hint ? { 'aria-describedby': `${id}-hint` } : {}) }) : children;
+  const note = err || hint;
+  const control = isValidElement(children) ? cloneElement(children, { id: children.props.id || id, ...(note ? { 'aria-describedby': `${id}-hint` } : {}), ...(err ? { 'aria-invalid': true } : {}) }) : children;
   return (
-    <div className={cls('fw', full && 'full')}>
+    <div className={cls('fw', full && 'full', err && 'bad')}>
       <label className="f" htmlFor={isValidElement(children) ? children.props.id || id : undefined}>{label}</label>
       {control}
-      {hint && <span className="hint" id={`${id}-hint`}>{hint}</span>}
+      {note && <span className={cls('hint', err && 'err')} id={`${id}-hint`} role={err ? 'alert' : undefined}>{note}</span>}
     </div>
   );
 }
-export const Input = (p) => <input {...p} />;
+export const Input = ({ type, maxLength, ...p }) => <input type={type} maxLength={maxLength ?? defaultMax(type)} {...p} />; // every text box has a ceiling unless the form sets one
 export const Select = ({ options = [], placeholder, ...p }) => (
   <select {...p}>{placeholder !== undefined && <option value="">{placeholder}</option>}{options.map((o) => <option key={o.value ?? o} value={o.value ?? o}>{o.label ?? o}</option>)}</select>
 );
@@ -79,13 +82,32 @@ export function Tabs({ tabs, value, onChange }) {
   return <div className="tabs" role="tablist">{tabs.map((t) => { const [id, label] = Array.isArray(t) ? t : [t.id, t.label]; return <button key={id} role="tab" aria-selected={value === id} className={value === id ? 'active' : ''} onClick={() => onChange(id)}>{label}</button>; })}</div>;
 }
 
+/**
+ * A dialog. If the main button of its footer is greyed out and someone presses it anyway, they are told why instead of nothing happening:
+ * the fields that are still empty are named (a field whose label says "optional" is not counted).
+ */
 export function Modal({ title, onClose, children, footer, wide }) {
+  const toast = useToast();
+  const body = useRef(null); const foot = useRef(null);
+  const explain = (e) => {
+    const btn = foot.current?.querySelector('button.primary:disabled');
+    if (!btn || btn.querySelector('.sk-dots')) return; // a button that is busy is not blocked: it is working
+    const r = btn.getBoundingClientRect();
+    if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) return;
+    const empty = [...(body.current?.querySelectorAll('.fw') || [])].filter((f) => {
+      const label = f.querySelector('label.f')?.textContent || '';
+      if (/optional/i.test(label)) return false;
+      const c = f.querySelector('select, textarea, input:not([type=checkbox]):not([type=radio]):not([type=hidden]):not([type=file])');
+      return c && !String(c.value || '').trim();
+    }).map((f) => (f.querySelector('label.f')?.textContent || '').replace(/\s*\(.*?\)\s*$/, '').trim()).filter(Boolean);
+    toast(empty.length ? `Still needed: ${empty.slice(0, 5).join(', ')}${empty.length > 5 ? ' and more' : ''}` : 'This cannot be saved yet. Check what you entered: a value may be too long, too short or out of range.', 'error');
+  };
   return (
     <Dialog open onOpenChange={(o) => !o && onClose()}>
       <DialogContent wide={wide} aria-describedby={undefined}>
         <DialogHeader><DialogTitle>{title}</DialogTitle></DialogHeader>
-        <DialogBody>{children}</DialogBody>
-        {footer && <DialogFooter>{footer}</DialogFooter>}
+        <div ref={body} className="contents"><DialogBody>{children}</DialogBody></div>
+        {footer && <div ref={foot} className="contents" onClick={explain}><DialogFooter>{footer}</DialogFooter></div>}
       </DialogContent>
     </Dialog>
   );

@@ -11,7 +11,7 @@ export function StudentRemarks() {
   const q = useApi(`${S}/remarks`); const [run] = useAction();
   return (
     <div className="stack">
-      <PageHeader title="Teacher remarks and guidelines" subtitle="Notes from your teachers about homework, behaviour and guidelines. Please read each one and tap “I have read this”, so the teacher knows it reached you." />
+      <PageHeader title="Teacher remarks" subtitle="Notes from your teachers about homework, behaviour and guidelines. Please read each one and tap “I have read this”, so the teacher knows it reached you." />
       <Async state={q} empty={<Card><Empty title="No remarks">Remarks from teachers appear here.</Empty></Card>}>{(rows) => rows.length ? (
         <div className="stack">{rows.map((r) => (
           <Card key={r._id}><div className="row between wrap"><div className="row"><b>{r.teacher || 'Teacher'}</b><Badge>{label(r.category)}</Badge><span className="muted small">{fmtDate(r.date, true)}</span></div>

@@ -20,6 +20,8 @@ button, input, select, textarea { font: inherit; color: inherit; }
 @media (max-width: 1100px) { .g4 { grid-template-columns: repeat(2, minmax(0, 1fr)); } .g3, .g-main { grid-template-columns: minmax(0, 1fr); } .g3:has(> .stat) { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 /* on a phone a row of number cards is two across, not one tall column of them */
 @media (max-width: 640px) { .g2 { grid-template-columns: minmax(0, 1fr); } .g4, .g3:has(> .stat) { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; } }
+/* two stat cards side by side on a phone: a long amount (₹3,63,021.67) is smaller and may break rather than push the page wider */
+@media (max-width: 640px) { .stat { padding: 14px; } .stat .v { font-size: 22px; line-height: 30px; overflow-wrap: anywhere; } }
 /* a table on a phone keeps readable columns and scrolls inside its own box, with a soft shadow on the side that has more */
 @media (max-width: 900px) { .table-wrap table, .scroll-x table { min-width: max-content; } .table-wrap td, .scroll-x td { max-width: 18rem; } .table-wrap th, .table-wrap td { min-width: 5.5rem; } .table-wrap th:first-child, .table-wrap td:first-child { min-width: 4.5rem; } }
 .table-wrap { background: linear-gradient(to right, var(--surface) 30%, transparent) 0 0 / 40px 100% no-repeat local, linear-gradient(to left, var(--surface) 30%, transparent) 100% 0 / 40px 100% no-repeat local, linear-gradient(to right, rgb(0 0 0 / .14), transparent) 0 0 / 14px 100% no-repeat scroll, linear-gradient(to left, rgb(0 0 0 / .14), transparent) 100% 0 / 14px 100% no-repeat scroll; }
@@ -58,7 +60,7 @@ input[type=checkbox], input[type=radio] { width: 16px; min-height: 16px; height:
 .row > select, .row > input:not([type=checkbox]):not([type=radio]):not([type=file]), .page-h select, .page-h input:not([type=checkbox]) { width: auto; min-width: 150px; }
 .row > .grow { min-width: 180px; }
 label.f { display: flex; flex-direction: column; gap: 4px; font-weight: 500; font-size: 13px; }
-.fw { display: flex; flex-direction: column; gap: 6px; min-width: 0; } .fw .hint { font-weight: 400; color: var(--muted); font-size: 12px; }
+.fw { display: flex; flex-direction: column; gap: 6px; min-width: 0; } .fw .hint { font-weight: 400; color: var(--muted); font-size: 12px; } .fw .hint.err { color: var(--red); font-weight: 500; } .fw.bad input, .fw.bad select, .fw.bad textarea { border-color: var(--red); }
 .form-grid { display: grid; gap: 16px; grid-template-columns: repeat(2, minmax(0, 1fr)); } .form-grid .full { grid-column: 1 / -1; }
 @media (max-width: 640px) { .form-grid { grid-template-columns: minmax(0, 1fr); } }
 .table-wrap { overflow-x: auto; }
@@ -269,3 +271,6 @@ button.pg-cell:focus-visible { outline: 2px solid rgb(var(--c-primary-ink)); out
 .set-mobile-groups { display: none; }
 @media (max-width: 1023px) { .set-mobile-groups { display: block; } }
 @media (max-width: 720px) { .set-row { grid-template-columns: 1fr; gap: 8px; } .set-end { justify-content: flex-start; } .set-band { grid-template-columns: 1fr 1fr; } .set-band > :first-child { display: none; } }
+
+/* a greyed-out main button in a dialog lets the press through, so the dialog can say what is still missing */
+[role="dialog"] button.btn:disabled { pointer-events: none; }

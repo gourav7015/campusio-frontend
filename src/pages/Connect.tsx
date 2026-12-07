@@ -191,13 +191,13 @@ function MessageTab({ data, goTeam }: { data: Connect; goTeam: () => void }) {
             <BadFields.Provider value={bad}><form noValidate onSubmit={submit}>
               <Field id="reason" label="What can we help with?"><select id="reason" className={control} value={reason} onChange={(e) => { setReason(e.target.value); setBad({}); }}>{Object.entries(REASONS).map(([k, r]) => <option key={k} value={k}>{r.label}</option>)}</select></Field>
               <div className="grid gap-x-4 sm:grid-cols-2">
-                <Field id="name" label="Your name" err="Enter your name."><input id="name" className={cn(control, bad.name && 'border-danger')} autoComplete="name" placeholder="Anita Sharma" value={f.name} onChange={(e) => set('name', e.target.value)} aria-invalid={!!bad.name} /></Field>
-                <Field id="email" label="Email" err="Enter an email address we can reply to."><input id="email" type="email" className={cn(control, bad.email && 'border-danger')} autoComplete="email" placeholder="you@school.edu.in" value={f.email} onChange={(e) => set('email', e.target.value)} aria-invalid={!!bad.email} /></Field>
+                <Field id="name" label="Your name" err="Enter your name."><input id="name" maxLength={100} className={cn(control, bad.name && 'border-danger')} autoComplete="name" placeholder="Anita Sharma" value={f.name} onChange={(e) => set('name', e.target.value)} aria-invalid={!!bad.name} /></Field>
+                <Field id="email" label="Email" err="Enter an email address we can reply to."><input id="email" type="email" maxLength={254} className={cn(control, bad.email && 'border-danger')} autoComplete="email" placeholder="you@school.edu.in" value={f.email} onChange={(e) => set('email', e.target.value)} aria-invalid={!!bad.email} /></Field>
               </div>
               <div className="grid gap-x-4 sm:grid-cols-2">
-                <Field id="school" label="School name" err="Enter your school's name."><input id="school" className={cn(control, bad.school && 'border-danger')} autoComplete="organization" placeholder="St. Mary's Public School" value={f.school} onChange={(e) => set('school', e.target.value)} aria-invalid={!!bad.school} /></Field>
+                <Field id="school" label="School name" err="Enter your school's name."><input id="school" maxLength={150} className={cn(control, bad.school && 'border-danger')} autoComplete="organization" placeholder="St. Mary's Public School" value={f.school} onChange={(e) => set('school', e.target.value)} aria-invalid={!!bad.school} /></Field>
                 <Field id="phone" label="Mobile" optional>
-                  <div className="flex"><span aria-hidden className="grid place-items-center rounded-l-[10px] border border-r-0 border-input bg-muted px-3 text-sm text-muted-foreground">+91</span><input id="phone" type="tel" inputMode="numeric" className={cn(control, 'rounded-l-none')} autoComplete="tel-national" placeholder="98765 43210" value={f.phone} onChange={(e) => set('phone', e.target.value)} /></div>
+                  <div className="flex"><span aria-hidden className="grid place-items-center rounded-l-[10px] border border-r-0 border-input bg-muted px-3 text-sm text-muted-foreground">+91</span><input id="phone" type="tel" inputMode="numeric" maxLength={15} className={cn(control, 'rounded-l-none')} autoComplete="tel-national" placeholder="98765 43210" value={f.phone} onChange={(e) => set('phone', e.target.value)} /></div>
                 </Field>
               </div>
               {(R.size || R.when) && (

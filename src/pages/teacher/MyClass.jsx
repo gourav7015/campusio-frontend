@@ -12,6 +12,7 @@ import { ClassPeriods } from './Teacher3.jsx';
 import { ClassAttendanceTabs } from '../../components/ClassPeriodSummary.jsx';
 import { useAuth } from '../../auth/AuthContext.jsx';
 import { Performance } from './Teacher2.jsx';
+import ClassDesk, { TEACHER_DESK } from '../../components/ClassDesk.jsx';
 
 const T = '/api/teacher';
 const EDITABLE = [undefined, 'draft', 'returned', 'not_started'];
@@ -29,7 +30,7 @@ export default function MyClass() {
   const tab = sp.get('tab') || 'overview';
   const cur = mine.find((c) => c.sectionId === sid);
   const go = (t, section = sid) => setSp({ ...(section ? { section } : {}), tab: t });
-  const TABS = [['overview', 'Overview'], ['students', 'Students'], ['attendance', 'Attendance'], ['homework', 'Homework'], ['exams', 'Exam analysis'], ['marks', 'Enter marks'], ['report', 'Class results'], ['library', 'Library']];
+  const TABS = [['overview', 'Overview'], ['students', 'Students'], ['manage', 'Manage class'], ['attendance', 'Attendance'], ['homework', 'Homework'], ['exams', 'Exam analysis'], ['marks', 'Enter marks'], ['report', 'Results'], ['library', 'Library']];
   return (
     <OfficeProvider value={CLASS_OFFICE}>
       <div className="stack">
@@ -40,6 +41,7 @@ export default function MyClass() {
             <Tabs tabs={TABS} value={tab} onChange={(t) => go(t)} />
             {tab === 'overview' && <OfficeOverview sid={sid} go={go} />}
             {tab === 'students' && <SectionStudents sectionId={sid} />}
+            {tab === 'manage' && <ClassDesk base={TEACHER_DESK} sectionId={sid} />}
             {tab === 'attendance' && (user?.periodWise
               ? <ClassAttendanceTabs sectionId={sid}><ClassPeriods sectionId={sid}>{(date) => <Attendance sectionId={sid} embedded date={date} />}</ClassPeriods></ClassAttendanceTabs>
               : <ClassAttendanceTabs sectionId={sid} periodWise={false}><Attendance sectionId={sid} embedded /></ClassAttendanceTabs>)}
@@ -63,8 +65,9 @@ function OfficeOverview({ sid, go }) {
         <div className="row wrap" style={{ gap: 8 }}>
           <Button variant="primary" onClick={() => go('attendance')}>{o.periodWise ? "See today's periods" : o.attendanceToday?.status === 'submitted' ? "Open today's register" : 'Take attendance now'}</Button>
           <Button onClick={() => go('students')}>Students and monitors</Button>
+          <Button onClick={() => go('manage')}>Roll numbers, sign-ins and section moves</Button>
           <Button onClick={() => go('marks')}>Enter marks</Button>
-          <Button onClick={() => go('report')}>Class results</Button>
+          <Button onClick={() => go('report')}>Results</Button>
         </div>
         <Overview o={o} go={go} />
       </div>

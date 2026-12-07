@@ -1,13 +1,17 @@
 import { test, expect } from '@playwright/test';
 import { signIn, watch } from './helpers.js';
 
+const API = process.env.API_URL || 'http://localhost:4010';
+const call = async (method, path, token, body) => (await fetch(`${API}${path}`, { method, headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` }, body: body ? JSON.stringify(body) : undefined })).json();
+const adminToken = async () => (await (await fetch(`${API}/api/auth/login`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ loginId: 'admin@gps.test', password: 'Admin@12345', portal: 'admin' }) })).json()).token;
+
 test('subjects are listed once for the school, given to classes from a dropdown, teachers are assigned by hand, and gaps show on the dashboard', async ({ page }) => {
   const problems = watch(page);
   const uid = Date.now().toString().slice(-5);
   await signIn(page, 'admin', 'admin@gps.test', 'Admin@12345');
   await page.getByRole('navigation', { name: 'Areas' }).getByRole('link', { name: /^Academics/ }).click();
   await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Subjects and teachers' }).click();
-  await expect(page.getByRole('heading', { name: 'Subjects and teachers by class' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Subjects and teachers', exact: true })).toBeVisible();
 
   // the school's list of subjects: add one, then give it to a class
   const subject = `Robotics ${uid}`;
@@ -42,10 +46,20 @@ test('subjects are listed once for the school, given to classes from a dropdown,
   await page.goto('/admin');
   await expect(page.getByText('Subjects with no teacher in a section')).toBeVisible();
 
-  // a teacher is assigned by hand, from the picker
+  // only a teacher who teaches the subject can be chosen: nobody teaches Robotics yet, so the picker says so instead of listing everyone
   await page.goto('/admin/class-structure');
   await page.getByLabel('Search subjects and teachers').fill(subject);
   await page.getByRole('listitem').filter({ hasText: subject }).getByRole('button', { name: /^Assign teacher of/ }).first().click();
+  await expect(page.getByRole('dialog').getByText(new RegExp(`No teacher teaches ${subject}`))).toBeVisible();
+  await page.keyboard.press('Escape');
+  // the school gives one teacher the subject on their profile; now exactly that teacher is offered
+  const tok = await adminToken();
+  const teachers = (await call('GET', '/api/school/teachers?limit=5&status=active', tok)).items;
+  await call('PATCH', `/api/school/teachers/${teachers[0]._id}`, tok, { subjects: [...teachers[0].subjectIds.map((x) => x.name), subject] });
+  await page.goto('/admin/class-structure');
+  await page.getByLabel('Search subjects and teachers').fill(subject);
+  await page.getByRole('listitem').filter({ hasText: subject }).getByRole('button', { name: /^Assign teacher of/ }).first().click();
+  await expect(page.getByRole('dialog').getByRole('listitem')).toHaveCount(1);
   await page.getByRole('dialog').getByRole('listitem').first().getByRole('button').click();
   await expect(page.getByRole('listitem').filter({ hasText: subject }).getByRole('button', { name: /^Change teacher of/ })).toBeVisible();
   await page.getByRole('button', { name: 'Clear' }).click();
